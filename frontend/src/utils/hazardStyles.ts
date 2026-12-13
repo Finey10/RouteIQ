@@ -12,22 +12,22 @@ export const CATEGORY_LABELS: Record<HazardCategory, string> = {
 export const SEVERITY_COLORS: Record<SeverityLevel, { hex: string; badge: string; label: string }> = {
   CRITICAL: {
     hex: '#ef4444',
-    badge: 'bg-red-500/15 text-red-400 border-red-500/30',
+    badge: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-300 dark:border-red-500/30',
     label: 'Critical Risk',
   },
   HIGH: {
     hex: '#ef4444',
-    badge: 'bg-red-500/15 text-red-400 border-red-500/30',
+    badge: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-300 dark:border-red-500/30',
     label: 'High Risk',
   },
   MEDIUM: {
     hex: '#f97316',
-    badge: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+    badge: 'bg-orange-100 dark:bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-300 dark:border-orange-500/30',
     label: 'Medium Risk',
   },
   LOW: {
     hex: '#eab308',
-    badge: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/30',
+    badge: 'bg-amber-100 dark:bg-yellow-500/15 text-amber-800 dark:text-yellow-300 border-amber-300 dark:border-yellow-500/30',
     label: 'Caution',
   },
 };

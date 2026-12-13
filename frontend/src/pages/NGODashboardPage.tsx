@@ -160,15 +160,15 @@ export const NGODashboardPage: React.FC = () => {
     return (
       <Layout>
         <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-          <Users className="w-10 h-10 text-sky-400 mx-auto" />
-          <h1 className="text-xl font-bold text-white">NGO Coordinator Dashboard</h1>
-          <p className="text-sm text-slate-400">
+          <Users className="w-10 h-10 text-pink-600 dark:text-pink-400 mx-auto" />
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">NGO Coordinator Dashboard</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Sign in with an NGO Coordinator or Administrator account to verify reports, assign
             volunteers, and view hotspot analytics.
           </p>
           <Link
             to="/auth"
-            className="inline-block px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold"
+            className="inline-block px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-sm font-semibold"
           >
             Sign In / Switch to NGO Demo
           </Link>
@@ -182,11 +182,11 @@ export const NGODashboardPage: React.FC = () => {
       <div className="max-w-7xl mx-auto px-4 py-8 space-y-6">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div>
-            <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-              <ShieldCheck className="w-6 h-6 text-sky-400" />
+            <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+              <ShieldCheck className="w-6 h-6 text-pink-600 dark:text-pink-400" />
               NGO &amp; Maintenance Coordination Dashboard
             </h1>
-            <p className="text-sm text-slate-400 mt-1">
+            <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
               Verify reports, dispatch volunteer crews, monitor hotspots, and close repair loops.
             </p>
           </div>
@@ -195,14 +195,14 @@ export const NGODashboardPage: React.FC = () => {
               type="button"
               onClick={handleRunOverdueSweep}
               disabled={monitoring}
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-sky-500/35 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-200 disabled:opacity-50"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-pink-500/35 bg-pink-500/15 hover:bg-pink-500/25 text-xs font-semibold text-pink-800 dark:text-pink-200 disabled:opacity-50"
             >
               <Activity className="w-3.5 h-3.5" />
               {monitoring ? 'Monitoring...' : 'Run Overdue SLA Check'}
             </button>
             <Link
               to="/agent"
-              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-xs font-semibold text-white"
             >
               <Bot className="w-3.5 h-3.5" />
               Full Agent Console
@@ -211,13 +211,13 @@ export const NGODashboardPage: React.FC = () => {
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300">
+          <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
 
         {monitorMsg && (
-          <div className="p-3 rounded-xl bg-sky-500/15 border border-sky-500/30 text-xs text-sky-200">
+          <div className="p-3 rounded-xl bg-pink-500/15 border border-pink-500/30 text-xs text-pink-800 dark:text-pink-200">
             {monitorMsg}
           </div>
         )}
@@ -226,30 +226,30 @@ export const NGODashboardPage: React.FC = () => {
         {analytics && (
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-3">
             {[
-              { label: 'Total Reports', val: analytics.total_reports, color: 'text-white' },
-              { label: 'Verified Hazards', val: analytics.verified_hazards, color: 'text-sky-400' },
+              { label: 'Total Reports', val: analytics.total_reports, color: 'text-slate-900 dark:text-white' },
+              { label: 'Verified Hazards', val: analytics.verified_hazards, color: 'text-pink-600 dark:text-pink-400' },
               {
                 label: 'Pending Verification',
                 val: analytics.pending_verification,
-                color: 'text-amber-300',
+                color: 'text-amber-700 dark:text-amber-300',
               },
-              { label: 'Active Hotspots', val: analytics.active_hotspots, color: 'text-red-400' },
+              { label: 'Active Hotspots', val: analytics.active_hotspots, color: 'text-red-600 dark:text-red-400' },
               {
                 label: 'In Repair Pipeline',
                 val: analytics.in_progress_repairs,
-                color: 'text-orange-400',
+                color: 'text-orange-600 dark:text-orange-400',
               },
               {
                 label: 'Hazards Resolved',
                 val: analytics.hazards_resolved,
-                color: 'text-emerald-400',
+                color: 'text-emerald-600 dark:text-emerald-400',
               },
             ].map((kpi) => (
               <div
                 key={kpi.label}
-                className="rounded-xl border border-slate-800 bg-[#131922] p-4"
+                className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-4"
               >
-                <div className="text-[11px] text-slate-400">{kpi.label}</div>
+                <div className="text-[11px] text-slate-600 dark:text-slate-400">{kpi.label}</div>
                 <div className={`text-2xl font-bold mt-1 tabular-nums ${kpi.color}`}>{kpi.val}</div>
               </div>
             ))}
@@ -259,8 +259,8 @@ export const NGODashboardPage: React.FC = () => {
         {/* Analytics Charts & Hotspot Map */}
         {analytics && (
           <div className="grid lg:grid-cols-12 gap-6">
-            <div className="lg:col-span-4 rounded-2xl border border-slate-800 bg-[#131922] p-4 space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <div className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-4 space-y-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 Reports by Category
               </h2>
               <div className="h-56">
@@ -271,7 +271,7 @@ export const NGODashboardPage: React.FC = () => {
                     <YAxis tick={{ fill: '#94a3b8', fontSize: 10 }} allowDecimals={false} />
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#0d1117',
+                        backgroundColor: '#0b1122',
                         borderColor: '#334155',
                         fontSize: 12,
                       }}
@@ -282,8 +282,8 @@ export const NGODashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="lg:col-span-4 rounded-2xl border border-slate-800 bg-[#131922] p-4 space-y-3">
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <div className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-4 space-y-3">
+              <h2 className="text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 Reports by Severity &amp; Area
               </h2>
               <div className="h-56">
@@ -304,7 +304,7 @@ export const NGODashboardPage: React.FC = () => {
                     </Pie>
                     <Tooltip
                       contentStyle={{
-                        backgroundColor: '#0d1117',
+                        backgroundColor: '#0b1122',
                         borderColor: '#334155',
                         fontSize: 12,
                       }}
@@ -314,8 +314,8 @@ export const NGODashboardPage: React.FC = () => {
               </div>
             </div>
 
-            <div className="lg:col-span-4 rounded-2xl border border-slate-800 bg-[#131922] overflow-hidden flex flex-col min-h-[260px]">
-              <div className="px-4 py-2.5 border-b border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-300">
+            <div className="lg:col-span-4 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] overflow-hidden flex flex-col min-h-[260px]">
+              <div className="px-4 py-2.5 border-b border-slate-200 dark:border-slate-800 text-xs font-semibold uppercase tracking-wider text-slate-700 dark:text-slate-300">
                 Geographic Hotspot Distribution
               </div>
               <div className="flex-1">
@@ -327,28 +327,28 @@ export const NGODashboardPage: React.FC = () => {
 
         {/* RouteIQ Hazard Intelligence Agent — Human-in-the-Loop Queue */}
         {agentOverview && (
-          <div className="rounded-2xl border border-sky-500/30 bg-[#111824] p-5 space-y-4">
+          <div className="rounded-2xl border border-pink-500/30 bg-[#111824] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-base font-bold text-white flex items-center gap-2">
-                  <Bot className="w-5 h-5 text-sky-400" />
+                <h2 className="text-base font-bold text-slate-900 dark:text-white flex items-center gap-2">
+                  <Bot className="w-5 h-5 text-pink-600 dark:text-pink-400" />
                   Hazard Intelligence Agent — Prepared Recommendations
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                   {agentOverview.total_runs} orchestration run(s) • {agentOverview.total_tool_calls} tool call(s) •{' '}
                   {agentOverview.pending_approvals_count} pending human approval •{' '}
-                  <span className={agentOverview.overdue_count > 0 ? 'text-red-400 font-semibold' : ''}>
+                  <span className={agentOverview.overdue_count > 0 ? 'text-red-600 dark:text-red-400 font-semibold' : ''}>
                     {agentOverview.overdue_count} overdue SLA flag(s)
                   </span>
                 </p>
               </div>
-              <Link to="/agent" className="text-xs font-semibold text-sky-400 hover:underline">
+              <Link to="/agent" className="text-xs font-semibold text-pink-600 dark:text-pink-400 hover:underline">
                 View Full Activity Log &amp; Tools →
               </Link>
             </div>
 
             {agentOverview.pending_recommendations.length === 0 ? (
-              <div className="rounded-xl border border-slate-800 bg-[#0d1117] p-4 text-xs text-slate-400">
+              <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1122] p-4 text-xs text-slate-600 dark:text-slate-400">
                 No agent recommendations awaiting approval right now.
               </div>
             ) : (
@@ -377,9 +377,9 @@ export const NGODashboardPage: React.FC = () => {
         )}
 
         {/* Verification & Dispatch Table */}
-        <div className="rounded-2xl border border-slate-800 bg-[#131922] overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
               Hazard Verification &amp; Maintenance Queue ({hazards.length})
             </h2>
           </div>
@@ -401,30 +401,30 @@ export const NGODashboardPage: React.FC = () => {
                     <div className="flex flex-wrap items-center gap-2">
                       <Link
                         to={`/hazards/${h.id}`}
-                        className="font-semibold text-sm text-white hover:text-sky-400"
+                        className="font-semibold text-sm text-slate-900 dark:text-white hover:text-pink-600 dark:text-pink-400"
                       >
                         #{h.id} • {CATEGORY_LABELS[h.hazard_type]} — {h.location_name}
                       </Link>
-                      <span className="text-[11px] px-2 py-0.5 rounded bg-slate-800 text-slate-200 font-medium">
+                      <span className="text-[11px] px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-800 dark:text-slate-200 font-medium">
                         {formatStatusLabel(h.repair_status)}
                       </span>
-                      <span className="text-[11px] font-bold text-orange-300">
+                      <span className="text-[11px] font-bold text-orange-700 dark:text-orange-300">
                         Risk {h.risk_score.toFixed(0)}
                       </span>
                       {h.is_demo && (
-                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
+                        <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300">
                           DEMO
                         </span>
                       )}
                     </div>
-                    <p className="text-xs text-slate-400 line-clamp-1">{h.description}</p>
+                    <p className="text-xs text-slate-600 dark:text-slate-400 line-clamp-1">{h.description}</p>
                     <div className="text-[11px] text-slate-500">
                       Area: {h.area_name} • Severity: {h.severity} • Reports: {h.report_count}
                       {h.agent_summary?.recommended_volunteer_name && (
-                        <> • Agent pick: <span className="text-sky-300">{h.agent_summary.recommended_volunteer_name}</span></>
+                        <> • Agent pick: <span className="text-pink-700 dark:text-pink-300">{h.agent_summary.recommended_volunteer_name}</span></>
                       )}
                       {h.agent_summary?.is_overdue_flag && (
-                        <> • <span className="text-red-400 font-semibold">OVERDUE SLA</span></>
+                        <> • <span className="text-red-600 dark:text-red-400 font-semibold">OVERDUE SLA</span></>
                       )}
                     </div>
                     {h.agent_summary && h.agent_summary.stages.length > 0 && (
@@ -448,7 +448,7 @@ export const NGODashboardPage: React.FC = () => {
                         <button
                           onClick={() => handleVerify(h.id, 'DUPLICATE')}
                           disabled={busyId === h.id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs"
                         >
                           <Copy className="w-3.5 h-3.5" />
                           Duplicate
@@ -456,7 +456,7 @@ export const NGODashboardPage: React.FC = () => {
                         <button
                           onClick={() => handleVerify(h.id, 'REJECT')}
                           disabled={busyId === h.id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-xs"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-700 dark:text-red-300 text-xs"
                         >
                           <X className="w-3.5 h-3.5" />
                           Reject
@@ -474,7 +474,7 @@ export const NGODashboardPage: React.FC = () => {
                               [h.id]: Number(e.target.value),
                             }))
                           }
-                          className="px-2 py-1.5 rounded-lg bg-[#0d1117] border border-slate-700 text-xs text-slate-200"
+                          className="px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200"
                         >
                           {volunteers.map((v) => (
                             <option key={v.id} value={v.id}>
@@ -489,12 +489,12 @@ export const NGODashboardPage: React.FC = () => {
                           onChange={(e) =>
                             setAssignNote((prev) => ({ ...prev, [h.id]: e.target.value }))
                           }
-                          className="w-28 px-2 py-1.5 rounded-lg bg-[#0d1117] border border-slate-700 text-xs text-white hidden xl:block"
+                          className="w-28 px-2 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white hidden xl:block"
                         />
                         <button
                           onClick={() => handleAssign(h.id)}
                           disabled={busyId === h.id}
-                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-medium"
+                          className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-xs font-medium"
                         >
                           <UserPlus className="w-3.5 h-3.5" />
                           Assign

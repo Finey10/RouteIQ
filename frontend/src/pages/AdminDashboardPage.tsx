@@ -99,14 +99,14 @@ export const AdminDashboardPage: React.FC = () => {
     return (
       <Layout>
         <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-          <ShieldCheck className="w-10 h-10 text-sky-400 mx-auto" />
-          <h1 className="text-xl font-bold text-white">Administrator Console</h1>
-          <p className="text-sm text-slate-400">
+          <ShieldCheck className="w-10 h-10 text-pink-600 dark:text-pink-400 mx-auto" />
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Administrator Console</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Admin role required to manage users, OpenStreetMap ingestion, and system settings.
           </p>
           <Link
             to="/auth"
-            className="inline-block px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold"
+            className="inline-block px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-sm font-semibold"
           >
             Sign In as Admin Demo
           </Link>
@@ -118,45 +118,45 @@ export const AdminDashboardPage: React.FC = () => {
   return (
     <Layout>
       <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
-        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-          <ShieldCheck className="w-6 h-6 text-sky-400" />
+        <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+          <ShieldCheck className="w-6 h-6 text-pink-600 dark:text-pink-400" />
           System Administration &amp; Data Sources
         </h1>
 
         {error && (
-          <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300">
+          <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
 
         {/* System Health & OSM Ingestion */}
         <div className="grid md:grid-cols-2 gap-6">
-          <div className="rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Server className="w-4 h-4 text-sky-400" />
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <Server className="w-4 h-4 text-pink-600 dark:text-pink-400" />
               Platform Diagnostics
             </h2>
             {sysStatus && (
               <div className="grid grid-cols-2 gap-2.5 text-xs">
-                <div className="p-3 rounded-xl bg-[#0d1117] border border-slate-800">
-                  <div className="text-slate-400">Database Dialect</div>
-                  <div className="font-semibold text-white uppercase">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800">
+                  <div className="text-slate-600 dark:text-slate-400">Database Dialect</div>
+                  <div className="font-semibold text-slate-900 dark:text-white uppercase">
                     {sysStatus.database_dialect}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#0d1117] border border-slate-800">
-                  <div className="text-slate-400">AI Model State</div>
-                  <div className="font-semibold text-amber-300">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800">
+                  <div className="text-slate-600 dark:text-slate-400">AI Model State</div>
+                  <div className="font-semibold text-amber-700 dark:text-amber-300">
                     {sysStatus.ai_service.model_status}
                   </div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#0d1117] border border-slate-800">
-                  <div className="text-slate-400">Total Users</div>
-                  <div className="font-semibold text-white">{sysStatus.counts.users}</div>
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800">
+                  <div className="text-slate-600 dark:text-slate-400">Total Users</div>
+                  <div className="font-semibold text-slate-900 dark:text-white">{sysStatus.counts.users}</div>
                 </div>
-                <div className="p-3 rounded-xl bg-[#0d1117] border border-slate-800">
-                  <div className="text-slate-400">Hazards / Zones</div>
-                  <div className="font-semibold text-white">
+                <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800">
+                  <div className="text-slate-600 dark:text-slate-400">Hazards / Zones</div>
+                  <div className="font-semibold text-slate-900 dark:text-white">
                     {sysStatus.counts.hazards} / {sysStatus.counts.accident_zones}
                   </div>
                 </div>
@@ -164,14 +164,14 @@ export const AdminDashboardPage: React.FC = () => {
             )}
           </div>
 
-          <div className="rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-              <Globe className="w-4 h-4 text-emerald-400" />
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+              <Globe className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
               OpenStreetMap Overpass Data Ingestion
             </h2>
-            <p className="text-xs text-slate-400 leading-relaxed">
-              Imports public <code className="text-slate-200">traffic_calming</code> and rough{' '}
-              <code className="text-slate-200">surface</code> tags from OpenStreetMap for
+            <p className="text-xs text-slate-600 dark:text-slate-400 leading-relaxed">
+              Imports public <code className="text-slate-800 dark:text-slate-200">traffic_calming</code> and rough{' '}
+              <code className="text-slate-800 dark:text-slate-200">surface</code> tags from OpenStreetMap for
               Bengaluru. Coverage is partial and attributed to OpenStreetMap contributors.
             </p>
             <button
@@ -182,7 +182,7 @@ export const AdminDashboardPage: React.FC = () => {
               {osmLoading ? 'Querying Overpass API...' : 'Sync Bengaluru OSM Features'}
             </button>
             {osmStatus && (
-              <div className="p-2.5 rounded-lg bg-[#0d1117] border border-slate-800 text-xs text-sky-300">
+              <div className="p-2.5 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800 text-xs text-pink-700 dark:text-pink-300">
                 {osmStatus}
               </div>
             )}
@@ -190,17 +190,17 @@ export const AdminDashboardPage: React.FC = () => {
         </div>
 
         {/* User Role Management */}
-        <div className="rounded-2xl border border-slate-800 bg-[#131922] overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-800 text-sm font-semibold text-white flex items-center gap-2">
-            <Database className="w-4 h-4 text-sky-400" />
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] overflow-hidden">
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+            <Database className="w-4 h-4 text-pink-600 dark:text-pink-400" />
             User &amp; Role Access Control ({users.length})
           </div>
           <div className="divide-y divide-slate-800">
             {users.map((u) => (
               <div key={u.id} className="px-5 py-3 flex flex-wrap items-center justify-between gap-3">
                 <div>
-                  <div className="text-sm font-medium text-white">{u.name}</div>
-                  <div className="text-xs text-slate-400">
+                  <div className="text-sm font-medium text-slate-900 dark:text-white">{u.name}</div>
+                  <div className="text-xs text-slate-600 dark:text-slate-400">
                     {u.email} • {u.city}
                   </div>
                 </div>
@@ -208,7 +208,7 @@ export const AdminDashboardPage: React.FC = () => {
                   value={u.role}
                   disabled={u.id === user?.id}
                   onChange={(e) => handleRoleUpdate(u.id, e.target.value as UserRole)}
-                  className="px-3 py-1.5 rounded-lg bg-[#0d1117] border border-slate-700 text-xs text-white disabled:opacity-50"
+                  className="px-3 py-1.5 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white disabled:opacity-50"
                 >
                   <option value="COMMUTER">COMMUTER</option>
                   <option value="VOLUNTEER">VOLUNTEER</option>
@@ -222,25 +222,25 @@ export const AdminDashboardPage: React.FC = () => {
 
         {/* Accident-Prone Zones Management */}
         <div className="grid lg:grid-cols-12 gap-6">
-          <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-3">
-            <h2 className="text-sm font-semibold text-white">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-5 space-y-3">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
               Registered Accident-Prone Zones ({zones.length})
             </h2>
             <div className="space-y-2.5">
               {zones.map((z) => (
                 <div
                   key={z.id}
-                  className="p-3 rounded-xl bg-[#0d1117] border border-slate-800 text-xs space-y-1"
+                  className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800 text-xs space-y-1"
                 >
-                  <div className="flex items-center justify-between font-semibold text-white">
+                  <div className="flex items-center justify-between font-semibold text-slate-900 dark:text-white">
                     <span>{z.name}</span>
                     {z.is_demo && (
-                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 text-[10px]">
+                      <span className="px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-700 dark:text-amber-300 text-[10px]">
                         DEMO SAMPLE
                       </span>
                     )}
                   </div>
-                  <p className="text-slate-400">{z.historical_summary}</p>
+                  <p className="text-slate-600 dark:text-slate-400">{z.historical_summary}</p>
                   <div className="text-[11px] text-slate-500">Source: {z.data_source}</div>
                 </div>
               ))}
@@ -249,10 +249,10 @@ export const AdminDashboardPage: React.FC = () => {
 
           <form
             onSubmit={handleCreateZone}
-            className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-3"
+            className="lg:col-span-5 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-5 space-y-3"
           >
-            <h2 className="text-sm font-semibold text-white flex items-center gap-1.5">
-              <Plus className="w-4 h-4 text-sky-400" />
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <Plus className="w-4 h-4 text-pink-600 dark:text-pink-400" />
               Add Accident Zone (Source-Backed / Demo)
             </h2>
             <input
@@ -261,7 +261,7 @@ export const AdminDashboardPage: React.FC = () => {
               placeholder="Zone name"
               value={zoneName}
               onChange={(e) => setZoneName(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
             />
             <div className="grid grid-cols-2 gap-2">
               <input
@@ -269,14 +269,14 @@ export const AdminDashboardPage: React.FC = () => {
                 step="0.0001"
                 value={zoneLat}
                 onChange={(e) => setZoneLat(Number(e.target.value))}
-                className="px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-xs text-white"
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
               />
               <input
                 type="number"
                 step="0.0001"
                 value={zoneLng}
                 onChange={(e) => setZoneLng(Number(e.target.value))}
-                className="px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-xs text-white"
+                className="px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
               />
             </div>
             <input
@@ -285,7 +285,7 @@ export const AdminDashboardPage: React.FC = () => {
               placeholder="Data source attribution"
               value={zoneSource}
               onChange={(e) => setZoneSource(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
             />
             <textarea
               rows={2}
@@ -293,11 +293,11 @@ export const AdminDashboardPage: React.FC = () => {
               placeholder="Historical summary"
               value={zoneSummary}
               onChange={(e) => setZoneSummary(e.target.value)}
-              className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-xs text-white"
+              className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
             />
             <button
               type="submit"
-              className="w-full py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold"
+              className="w-full py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-xs font-semibold"
             >
               Register Zone
             </button>
