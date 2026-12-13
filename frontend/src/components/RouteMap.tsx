@@ -10,6 +10,7 @@ import {
   useMapEvents,
 } from 'react-leaflet';
 import { Layers, LocateFixed, Map as MapIcon } from 'lucide-react';
+import { useTheme } from '../context/ThemeContext';
 import type { AccidentZone, HazardReport, RoadSegment, RouteAlternative } from '../types';
 import {
   createHazardDivIcon,
@@ -27,11 +28,10 @@ import {
 const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
 const MAPTILER_API_KEY = (import.meta.env.VITE_MAPTILER_API_KEY || '').trim();
 
-type MapProvider = 'google' | 'maptiler-streets' | 'maptiler-hybrid' | 'maptiler-dark' | 'osm-dark';
+type MapMode = 'google' | 'streets' | 'satellite' | 'dark';
 
 interface LeafletTileConfig {
-  id: Exclude<MapProvider, 'google'>;
-  label: string;
+  id: string;
   url: string;
   attribution: string;
   tileSize: number;
@@ -42,50 +42,72 @@ interface LeafletTileConfig {
 const MAPTILER_ATTRIBUTION =
   '&copy; <a href="https://www.maptiler.com/copyright/">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
 
-const LEAFLET_TILE_CONFIGS: Record<Exclude<MapProvider, 'google'>, LeafletTileConfig> = {
-  'maptiler-streets': {
-    id: 'maptiler-streets',
-    label: 'Streets',
-    url: `https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}`,
-    attribution: MAPTILER_ATTRIBUTION,
-    tileSize: 512,
-    zoomOffset: -1,
-    maxZoom: 22,
-  },
-  'maptiler-hybrid': {
-    id: 'maptiler-hybrid',
-    label: 'Satellite',
-    url: `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_API_KEY}`,
-    attribution: MAPTILER_ATTRIBUTION,
-    tileSize: 512,
-    zoomOffset: -1,
-    maxZoom: 22,
-  },
-  'maptiler-dark': {
-    id: 'maptiler-dark',
-    label: 'Dark',
-    url: `https://api.maptiler.com/maps/streets-v2-dark/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}`,
-    attribution: MAPTILER_ATTRIBUTION,
-    tileSize: 512,
-    zoomOffset: -1,
-    maxZoom: 22,
-  },
-  'osm-dark': {
-    id: 'osm-dark',
-    label: 'Dark',
-    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
-    attribution:
-      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; CARTO',
-    tileSize: 256,
-    zoomOffset: 0,
-    maxZoom: 20,
-  },
-};
+function getTileConfig(mode: Exclude<MapMode, 'google'>): LeafletTileConfig {
+  if (MAPTILER_API_KEY) {
+    switch (mode) {
+      case 'streets':
+        return {
+          id: 'maptiler-streets',
+          url: `https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}`,
+          attribution: MAPTILER_ATTRIBUTION,
+          tileSize: 512,
+          zoomOffset: -1,
+          maxZoom: 22,
+        };
+      case 'satellite':
+        return {
+          id: 'maptiler-satellite',
+          url: `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_API_KEY}`,
+          attribution: MAPTILER_ATTRIBUTION,
+          tileSize: 512,
+          zoomOffset: -1,
+          maxZoom: 22,
+        };
+      case 'dark':
+        return {
+          id: 'maptiler-dark',
+          url: `https://api.maptiler.com/maps/streets-v2-dark/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}`,
+          attribution: MAPTILER_ATTRIBUTION,
+          tileSize: 512,
+          zoomOffset: -1,
+          maxZoom: 22,
+        };
+    }
+  }
 
-function getDefaultProvider(): MapProvider {
-  if (GOOGLE_MAPS_API_KEY) return 'google';
-  if (MAPTILER_API_KEY) return 'maptiler-streets';
-  return 'osm-dark';
+  // Keyless fallback layers so Streets, Satellite, and Dark always work even without an API key
+  switch (mode) {
+    case 'streets':
+      return {
+        id: 'osm-streets',
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
+        tileSize: 256,
+        zoomOffset: 0,
+        maxZoom: 19,
+      };
+    case 'satellite':
+      return {
+        id: 'esri-satellite',
+        url: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+        attribution: 'Tiles &copy; Esri &mdash; Source: Esri, Maxar, Earthstar Geographics',
+        tileSize: 256,
+        zoomOffset: 0,
+        maxZoom: 19,
+      };
+    case 'dark':
+    default:
+      return {
+        id: 'carto-dark',
+        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        attribution:
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; CARTO',
+        tileSize: 256,
+        zoomOffset: 0,
+        maxZoom: 20,
+      };
+  }
 }
 
 interface RouteMapProps {
@@ -150,36 +172,46 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   zoom = 13,
   showLegend = true,
 }) => {
+  const { resolvedTheme } = useTheme();
+  const isNight = resolvedTheme === 'night';
+
   const [legendOpen, setLegendOpen] = useState(() =>
     typeof window !== 'undefined' ? window.innerWidth >= 768 : true
   );
-  const [provider, setProvider] = useState<MapProvider>(getDefaultProvider);
+  const [userPickedMode, setUserPickedMode] = useState<MapMode | null>(null);
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
+
+  const defaultMode: MapMode = useMemo(() => {
+    if (GOOGLE_MAPS_API_KEY && !fallbackReason) return 'google';
+    return isNight ? 'dark' : 'streets';
+  }, [fallbackReason, isNight]);
+
+  const activeMode: MapMode =
+    userPickedMode && !(userPickedMode === 'google' && fallbackReason)
+      ? userPickedMode
+      : defaultMode;
 
   const handleGoogleFallback = useCallback((reason: string) => {
     setFallbackReason(reason);
-    setProvider(MAPTILER_API_KEY ? 'maptiler-streets' : 'osm-dark');
+    setUserPickedMode(null);
   }, []);
 
   const availableOptions = useMemo(() => {
-    const options: { id: MapProvider; label: string }[] = [];
+    const options: { id: MapMode; label: string }[] = [];
     if (GOOGLE_MAPS_API_KEY && !fallbackReason) {
       options.push({ id: 'google', label: 'Google' });
     }
-    if (MAPTILER_API_KEY) {
-      options.push({ id: 'maptiler-streets', label: 'Streets' });
-      options.push({ id: 'maptiler-hybrid', label: 'Satellite' });
-      options.push({ id: 'maptiler-dark', label: 'Dark' });
-    } else {
-      options.push({ id: 'osm-dark', label: 'Dark' });
-    }
+    options.push({ id: 'streets', label: 'Streets' });
+    options.push({ id: 'satellite', label: 'Satellite' });
+    options.push({ id: 'dark', label: 'Dark' });
     return options;
   }, [fallbackReason]);
 
-  const useGoogleMaps = Boolean(GOOGLE_MAPS_API_KEY) && provider === 'google' && !fallbackReason;
-  const activeTileConfig =
-    LEAFLET_TILE_CONFIGS[provider === 'google' ? 'osm-dark' : provider] ??
-    LEAFLET_TILE_CONFIGS['osm-dark'];
+  const useGoogleMaps = Boolean(GOOGLE_MAPS_API_KEY) && activeMode === 'google' && !fallbackReason;
+  const activeTileConfig = useMemo(
+    () => getTileConfig(activeMode === 'google' ? (isNight ? 'dark' : 'streets') : activeMode),
+    [activeMode, isNight]
+  );
 
   return (
     <div className="relative w-full h-full">
@@ -199,6 +231,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
           onMapPick={onMapPick}
           center={center}
           zoom={zoom}
+          isDark={isNight}
           onFallback={handleGoogleFallback}
         />
       ) : (
@@ -327,25 +360,23 @@ export const RouteMap: React.FC<RouteMapProps> = ({
       )}
 
       {/* Map Style / Provider Switcher */}
-      {availableOptions.length > 1 && (
-        <div className="absolute top-3 right-16 md:right-3 z-40 flex items-center gap-1 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-slate-300 dark:border-slate-700/80 p-1 shadow-lg backdrop-blur text-[11px]">
-          <MapIcon className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 ml-1.5 mr-0.5" />
-          {availableOptions.map((opt) => (
-            <button
-              key={opt.id}
-              type="button"
-              onClick={() => setProvider(opt.id)}
-              className={`px-2 py-1 rounded-lg font-medium transition-colors ${
-                provider === opt.id
-                  ? 'bg-pink-600 text-white'
-                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
-              }`}
-            >
-              {opt.label}
-            </button>
-          ))}
-        </div>
-      )}
+      <div className="absolute top-3 right-16 md:right-3 z-40 flex items-center gap-1 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-slate-300 dark:border-slate-700/80 p-1 shadow-lg backdrop-blur text-[11px]">
+        <MapIcon className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 ml-1.5 mr-0.5" />
+        {availableOptions.map((opt) => (
+          <button
+            key={opt.id}
+            type="button"
+            onClick={() => setUserPickedMode(opt.id)}
+            className={`px-2 py-1 rounded-lg font-medium transition-colors ${
+              activeMode === opt.id
+                ? 'bg-pink-600 text-white'
+                : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
+            }`}
+          >
+            {opt.label}
+          </button>
+        ))}
+      </div>
 
       {/* Fallback Notice */}
       {fallbackReason && (
@@ -366,7 +397,9 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         <button
           onClick={onLocateMe}
           title="Center on my GPS location"
-          className="absolute top-3 right-3 md:top-auto md:bottom-24 z-30 min-w-[44px] min-h-[44px] p-2.5 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-lg transition-colors flex items-center justify-center"
+          className={`absolute top-3 right-3 md:top-auto ${
+            showLegend ? 'md:bottom-24' : 'md:bottom-4'
+          } z-30 min-w-[44px] min-h-[44px] p-2.5 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-lg transition-colors flex items-center justify-center`}
         >
           <LocateFixed className="w-4 h-4 text-pink-600 dark:text-pink-400" />
         </button>

@@ -35,6 +35,7 @@ export interface GoogleRouteMapProps {
   onMapPick?: (lat: number, lng: number) => void;
   center: [number, number];
   zoom: number;
+  isDark?: boolean;
   onFallback: (reason: string) => void;
 }
 
@@ -148,6 +149,7 @@ export const GoogleRouteMap: React.FC<GoogleRouteMapProps> = ({
   onMapPick,
   center,
   zoom,
+  isDark = true,
   onFallback,
 }) => {
   const { isLoaded, loadError } = useJsApiLoader({
@@ -204,16 +206,16 @@ export const GoogleRouteMap: React.FC<GoogleRouteMapProps> = ({
 
   const mapOptions = useMemo<google.maps.MapOptions>(
     () => ({
-      styles: DARK_MAP_STYLES,
+      styles: isDark ? DARK_MAP_STYLES : undefined,
       disableDefaultUI: false,
       zoomControl: true,
       mapTypeControl: false,
       streetViewControl: false,
       fullscreenControl: false,
-      backgroundColor: '#0d1117',
+      backgroundColor: isDark ? '#0b1122' : '#e2e8f0',
       clickableIcons: !pickMode,
     }),
-    [pickMode]
+    [isDark, pickMode]
   );
 
   if (!isLoaded) {

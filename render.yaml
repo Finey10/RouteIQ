@@ -20,6 +20,11 @@ services:
         generateValue: true
       - key: CORS_ORIGINS
         value: "*"
+      # Optional MapTiler & Google Maps keys (injected at frontend build time)
+      - key: VITE_MAPTILER_API_KEY
+        sync: false
+      - key: VITE_GOOGLE_MAPS_API_KEY
+        sync: false
       # Optional: attach a Render PostgreSQL database or paste Supabase DATABASE_URL below
       # - key: DATABASE_URL
       #   fromDatabase:

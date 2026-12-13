@@ -99,10 +99,6 @@ html.dark .leaflet-container {
   background: #0b1122;
 }
 
-html.dark .leaflet-tile-pane {
-  filter: invert(100%) hue-rotate(198deg) brightness(88%) contrast(94%) saturate(65%);
-}
-
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
   background: #ffffff !important;
@@ -128,27 +124,46 @@ html.dark .leaflet-popup-close-button {
   color: #f9a8d4 !important;
 }
 
-/* Google Maps InfoWindow dark styling adjustments */
+/* Google Maps InfoWindow Day / Night styling adjustments */
 .gm-style .gm-style-iw-c {
-  background-color: #131922 !important;
-  color: #f1f5f9 !important;
-  border: 1px solid #26303d !important;
+  background-color: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1 !important;
   border-radius: 0.75rem !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16) !important;
   padding: 10px 12px !important;
 }
 
 .gm-style .gm-style-iw-d {
   overflow: auto !important;
-  color: #f1f5f9 !important;
+  color: #0f172a !important;
 }
 
 .gm-style .gm-style-iw-tc::after {
-  background: #131922 !important;
+  background: #ffffff !important;
+}
+
+html.dark .gm-style .gm-style-iw-c {
+  background-color: #121a2f !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(244, 114, 182, 0.25) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6) !important;
+}
+
+html.dark .gm-style .gm-style-iw-d {
+  color: #f1f5f9 !important;
+}
+
+html.dark .gm-style .gm-style-iw-tc::after {
+  background: #121a2f !important;
 }
 
 .gm-style button.gm-ui-hover-effect > span {
-  background-color: #94a3b8 !important;
+  background-color: #64748b !important;
+}
+
+html.dark .gm-style button.gm-ui-hover-effect > span {
+  background-color: #f9a8d4 !important;
 }
 
 /* Custom scrollbar */
