@@ -13,6 +13,7 @@ import { Layout } from '../components/Layout';
 import { RouteMap } from '../components/RouteMap';
 import { useAuth } from '../context/AuthContext';
 import type { AIDetectionResponse, HazardCategory, SeverityLevel } from '../types';
+import { compressImageForMobile } from '../utils/imageCompress';
 
 export const ReportHazardPage: React.FC = () => {
   const { user } = useAuth();
@@ -56,8 +57,8 @@ export const ReportHazardPage: React.FC = () => {
   };
 
   const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     if (!user) {
       setError('Please sign in first to upload road photos and submit reports.');
       return;
@@ -65,6 +66,7 @@ export const ReportHazardPage: React.FC = () => {
     setError(null);
     setAnalyzing(true);
     try {
+      const file = await compressImageForMobile(rawFile);
       const [uploadRes, detectRes] = await Promise.all([
         api.uploadHazardImage(file),
         api.detectHazardImage(file),
@@ -161,20 +163,32 @@ export const ReportHazardPage: React.FC = () => {
 
             {/* Image Upload + Inline AI Review */}
             <div className="rounded-xl border border-slate-800 bg-[#0d1117] p-4 space-y-3">
-              <div className="flex items-center justify-between">
+              <div className="flex flex-wrap items-center justify-between gap-2">
                 <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
                   <Camera className="w-4 h-4 text-sky-400" />
                   Optional Road Photo &amp; AI Pre-Check
                 </span>
-                <label className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white cursor-pointer">
-                  {analyzing ? 'Analysing...' : 'Choose Image'}
-                  <input
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    onChange={handlePhotoUpload}
-                    className="hidden"
-                  />
-                </label>
+                <div className="flex flex-wrap items-center gap-2">
+                  <label className="min-h-[40px] inline-flex items-center px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer">
+                    {analyzing ? 'Analysing...' : 'Take Photo'}
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                  <label className="min-h-[40px] inline-flex items-center px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white cursor-pointer">
+                    Gallery
+                    <input
+                      type="file"
+                      accept="image/jpeg,image/png,image/webp"
+                      onChange={handlePhotoUpload}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
               </div>
 
               {aiResult && (

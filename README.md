@@ -147,8 +147,27 @@ npm run build
 
 ---
 
-## Deployment (Vercel + Render + PostgreSQL/Supabase)
+## Deployment
 
-1. **Database:** Provision PostgreSQL (e.g. Supabase or Render Managed PostgreSQL), copy the connection string as `DATABASE_URL=postgresql+psycopg2://...`, and run `alembic upgrade head`.
-2. **Backend (Render / Docker):** Deploy `backend/` using `backend/Dockerfile` or start command `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `JWT_SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS` (your Vercel URL), and optional `YOLO_MODEL_PATH`.
-3. **Frontend (Vercel):** Deploy `frontend/` with build command `npm run build` and output directory `dist` (SPA rewrites configured in `frontend/vercel.json`). Set `VITE_API_BASE_URL=https://<your-render-backend>/api`.
+### Option A: Single-Service Render Deployment (No Docker, No Vercel Needed)
+FastAPI automatically serves the built React PWA from `frontend/dist` alongside `/api/*` and `/uploads/*` on one HTTPS URL, which is ideal for phone testing (HTTPS is required for mobile GPS and PWA install).
+
+1. Connect `https://github.com/Finey10/RouteIQ` to Render as a **Blueprint** (`render.yaml`) or a single **Web Service** (`Python 3` runtime, root directory `.`):
+   - **Build Command:**
+     ```bash
+     cd frontend && npm ci && npm run build && cd ../backend && pip install -r requirements-render.txt
+     ```
+   - **Start Command:**
+     ```bash
+     cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+     ```
+2. Set environment variables on Render:
+   - `JWT_SECRET_KEY`: random secret string
+   - `DEMO_MODE`: `true`
+   - `DATABASE_URL`: optional Render PostgreSQL / Supabase connection string (defaults to SQLite for quick hackathon demos; note Render free-tier disk resets on redeploy unless external PostgreSQL is attached)
+3. Once deployed, open `https://<your-app>.onrender.com/map` on any phone (or add it to your home screen as a PWA).
+
+### Option B: Separate Vercel (Frontend) + Render/Docker (Backend)
+1. **Database:** Provision PostgreSQL (e.g. Supabase or Render Managed PostgreSQL), set `DATABASE_URL=postgresql+psycopg2://...`, and run `alembic upgrade head`.
+2. **Backend (Render / Docker):** Deploy `backend/` using `backend/Dockerfile` or `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `JWT_SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS` (your Vercel URL), and optional `YOLO_MODEL_PATH`.
+3. **Frontend (Vercel):** Deploy `frontend/` (`npm run build`, output `dist`, SPA rewrites in `frontend/vercel.json`) with `VITE_API_BASE_URL=https://<your-render-backend>/api`.

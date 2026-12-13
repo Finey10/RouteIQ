@@ -61,8 +61,24 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
   const isActive = (path: string) =>
     location.pathname === path || location.pathname.startsWith(`${path}/`);
 
+  const mobileTabs = [
+    { to: '/map', label: 'Map', icon: MapIcon },
+    { to: '/report', label: 'Report', icon: AlertTriangle },
+    { to: '/ai-detect', label: 'AI Scan', icon: Camera },
+    user?.role === 'NGO_COORDINATOR' || user?.role === 'ADMIN'
+      ? { to: '/ngo', label: 'NGO Ops', icon: Users }
+      : { to: '/agent', label: 'Agent AI', icon: Bot },
+    user
+      ? { to: '/settings', label: 'Settings', icon: Settings }
+      : { to: '/auth', label: 'Sign In', icon: LogIn },
+  ];
+
   return (
-    <div className={`${fullHeight ? 'h-screen flex flex-col overflow-hidden' : 'min-h-screen flex flex-col'} bg-[#090c10] text-slate-100`}>
+    <div
+      className={`${
+        fullHeight ? 'h-[100dvh] flex flex-col overflow-hidden' : 'min-h-[100dvh] flex flex-col'
+      } bg-[#090c10] text-slate-100`}
+    >
       <header className="h-14 shrink-0 border-b border-slate-800/90 bg-[#0d1117]/95 backdrop-blur px-4 flex items-center justify-between z-50">
         <div className="flex items-center gap-6">
           <Link to="/" className="flex items-center gap-2.5 group">
@@ -184,7 +200,40 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
         </div>
       )}
 
-      <main className={fullHeight ? 'flex-1 min-h-0 overflow-hidden' : 'flex-1'}>{children}</main>
+      <main
+        className={
+          fullHeight ? 'flex-1 min-h-0 overflow-hidden' : 'flex-1 pb-20 lg:pb-0'
+        }
+      >
+        {children}
+      </main>
+
+      {/* Mobile Bottom Navigation Bar */}
+      <nav
+        aria-label="Mobile navigation"
+        className={`lg:hidden ${
+          fullHeight ? 'shrink-0' : 'fixed bottom-0 inset-x-0'
+        } z-50 border-t border-slate-800 bg-[#0d1117]/95 backdrop-blur pb-safe`}
+      >
+        <div className="grid grid-cols-5 h-16">
+          {mobileTabs.map((tab) => {
+            const Icon = tab.icon;
+            const active = isActive(tab.to);
+            return (
+              <Link
+                key={tab.to}
+                to={tab.to}
+                className={`flex flex-col items-center justify-center gap-1 min-h-[44px] text-[11px] font-medium transition-colors ${
+                  active ? 'text-sky-400' : 'text-slate-400 hover:text-slate-200'
+                }`}
+              >
+                <Icon className="w-5 h-5" />
+                <span className="leading-none">{tab.label}</span>
+              </Link>
+            );
+          })}
+        </div>
+      </nav>
     </div>
   );
 };

@@ -5,6 +5,7 @@ import { api } from '../api/client';
 import { Layout } from '../components/Layout';
 import type { AIDetectionResponse } from '../types';
 import { CATEGORY_LABELS } from '../utils/hazardStyles';
+import { compressImageForMobile } from '../utils/imageCompress';
 
 export const AIDetectionPage: React.FC = () => {
   const navigate = useNavigate();
@@ -57,13 +58,14 @@ export const AIDetectionPage: React.FC = () => {
   }, [previewUrl, result]);
 
   const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
     setError(null);
     setResult(null);
-    setPreviewUrl(URL.createObjectURL(file));
     setLoading(true);
     try {
+      const file = await compressImageForMobile(rawFile);
+      setPreviewUrl(URL.createObjectURL(file));
       const res = await api.detectHazardImage(file);
       setResult(res);
     } catch (err) {
@@ -116,21 +118,40 @@ export const AIDetectionPage: React.FC = () => {
 
         <div className="grid lg:grid-cols-12 gap-6">
           <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-4">
-            <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-700 hover:border-sky-500/60 rounded-xl p-6 cursor-pointer bg-[#0d1117] transition-colors">
+            <div className="border-2 border-dashed border-slate-700 rounded-xl p-6 bg-[#0d1117] flex flex-col items-center justify-center gap-3 text-center">
               <Upload className="w-6 h-6 text-sky-400" />
-              <span className="text-sm font-medium text-white">
-                Upload road surface photo (JPEG, PNG, WEBP)
-              </span>
-              <span className="text-xs text-slate-400">
-                Runs server-side OpenCV texture analysis &amp; YOLO inference if configured
-              </span>
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
-                onChange={handleFileChange}
-                className="hidden"
-              />
-            </label>
+              <div className="space-y-1">
+                <div className="text-sm font-medium text-white">
+                  Capture or upload a road surface photo
+                </div>
+                <div className="text-xs text-slate-400">
+                  Runs server-side OpenCV texture analysis &amp; YOLO inference if configured
+                </div>
+              </div>
+              <div className="flex flex-wrap items-center justify-center gap-2.5 pt-1">
+                <label className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white cursor-pointer">
+                  <Camera className="w-4 h-4" />
+                  Take Photo (Camera)
+                  <input
+                    type="file"
+                    accept="image/*"
+                    capture="environment"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </label>
+                <label className="min-h-[44px] inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white cursor-pointer">
+                  <Upload className="w-4 h-4" />
+                  Choose from Gallery
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handleFileChange}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+            </div>
 
             {error && (
               <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300 flex items-center gap-2">

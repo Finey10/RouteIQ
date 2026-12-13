@@ -1,12 +1,15 @@
-import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   CheckCircle2,
+  ChevronDown,
+  ChevronUp,
   Filter,
   Navigation,
   Play,
   Plus,
+  Radio,
   Route as RouteIcon,
   ShieldAlert,
   Volume2,
@@ -19,13 +22,29 @@ import { RouteMap } from '../components/RouteMap';
 import { useAuth } from '../context/AuthContext';
 import type {
   AccidentZone,
+  HazardCategory,
   HazardReport,
   RoadSegment,
   RouteComparisonResponse,
   RoutePreset,
 } from '../types';
 import { CATEGORY_LABELS, SEVERITY_COLORS } from '../utils/hazardStyles';
-import { voiceAlerts } from '../utils/voice';
+import { haversineMeters, voiceAlerts } from '../utils/voice';
+
+function promptForCategory(cat: HazardCategory): string {
+  switch (cat) {
+    case 'POTHOLE':
+      return 'Warning. Pothole reported ahead.';
+    case 'SPEED_BREAKER':
+      return 'Caution. Speed breaker ahead.';
+    case 'WATERLOGGING':
+      return 'Caution. Waterlogging reported ahead.';
+    case 'DAMAGED_ROAD':
+      return 'Warning. Damaged road surface ahead.';
+    default:
+      return 'Caution. Road hazard reported ahead.';
+  }
+}
 
 export const CommuterMapPage: React.FC = () => {
   const { user } = useAuth();
@@ -47,6 +66,10 @@ export const CommuterMapPage: React.FC = () => {
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(voiceAlerts.isEnabled());
   const [spokenIds, setSpokenIds] = useState<number[]>([]);
   const [lastAnnouncement, setLastAnnouncement] = useState<string | null>(null);
+
+  const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
+  const [liveRideActive, setLiveRideActive] = useState<boolean>(false);
+  const watchIdRef = useRef<number | null>(null);
 
   const [userPos, setUserPos] = useState<[number, number] | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number]>([12.953, 77.624]);
@@ -73,6 +96,77 @@ export const CommuterMapPage: React.FC = () => {
   useEffect(() => {
     loadData();
   }, [loadData]);
+
+  // Clean up GPS watch on unmount
+  useEffect(() => {
+    return () => {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+    };
+  }, []);
+
+  const checkProximityAlerts = useCallback(
+    (lat: number, lng: number) => {
+      const activeHazards = hazards.filter(
+        (h) => !['RESOLVED', 'REJECTED', 'DUPLICATE'].includes(h.repair_status)
+      );
+      for (const h of activeHazards) {
+        const dist = haversineMeters(lat, lng, h.latitude, h.longitude);
+        if (dist <= 150) {
+          const prompt = promptForCategory(h.hazard_type);
+          const fired = voiceAlerts.speakHazard(h.id, prompt);
+          if (fired) {
+            setSpokenIds((prev) => (prev.includes(h.id) ? prev : [...prev, h.id]));
+            setLastAnnouncement(
+              `Live GPS Alert (${Math.round(dist)}m): "${prompt}" — ${h.location_name}`
+            );
+          }
+        }
+      }
+    },
+    [hazards]
+  );
+
+  const toggleLiveRide = () => {
+    if (liveRideActive) {
+      if (watchIdRef.current !== null && navigator.geolocation) {
+        navigator.geolocation.clearWatch(watchIdRef.current);
+      }
+      watchIdRef.current = null;
+      setLiveRideActive(false);
+      setLastAnnouncement('Live GPS ride alerts paused.');
+      return;
+    }
+
+    // Unlock SpeechSynthesis directly inside user gesture for iOS Safari / Android Chrome
+    setVoiceEnabled(true);
+    voiceAlerts.resetSession();
+    voiceAlerts.unlockAndConfirm('Live voice hazard alerts active.');
+    setSpokenIds([]);
+    setLastAnnouncement('Voice alerts unlocked. Listening to GPS proximity (150m radius)...');
+
+    if (!navigator.geolocation) {
+      setError('GPS unavailable in this browser. Use "Simulate Next Alert" below.');
+      return;
+    }
+
+    setError(null);
+    setLiveRideActive(true);
+    watchIdRef.current = navigator.geolocation.watchPosition(
+      (pos) => {
+        const coords: [number, number] = [pos.coords.latitude, pos.coords.longitude];
+        setUserPos(coords);
+        setMapCenter(coords);
+        checkProximityAlerts(coords[0], coords[1]);
+      },
+      () => {
+        setLiveRideActive(false);
+        setError('Location permission denied or unavailable. Ensure HTTPS is enabled on mobile.');
+      },
+      { enableHighAccuracy: true, maximumAge: 5000, timeout: 10000 }
+    );
+  };
 
   const handleLocateMe = () => {
     if (!navigator.geolocation) {
@@ -120,6 +214,10 @@ export const CommuterMapPage: React.FC = () => {
       if (res.routes[0]?.geometry?.[0]) {
         setMapCenter(res.routes[0].geometry[0]);
       }
+      // On phones, collapse sheet briefly or show results cleanly; keep open if user wants route selection
+      if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+        setMobileSheetOpen(true);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Route calculation failed');
     } finally {
@@ -132,7 +230,11 @@ export const CommuterMapPage: React.FC = () => {
   const toggleVoice = () => {
     const next = !voiceEnabled;
     setVoiceEnabled(next);
-    voiceAlerts.setEnabled(next);
+    if (next) {
+      voiceAlerts.unlockAndConfirm('Voice alerts enabled.');
+    } else {
+      voiceAlerts.setEnabled(false);
+    }
   };
 
   const triggerNextVoiceAlert = () => {
@@ -157,6 +259,9 @@ export const CommuterMapPage: React.FC = () => {
         : `Logged alert: "${nextHazard.voice_prompt}" (voice muted)`
     );
     setMapCenter([nextHazard.latitude, nextHazard.longitude]);
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileSheetOpen(false);
+    }
   };
 
   const triggerMultiAlertSummary = () => {
@@ -198,288 +303,307 @@ export const CommuterMapPage: React.FC = () => {
     });
   }, [hazards, categoryFilter, showResolved]);
 
-  return (
-    <Layout fullHeight>
-      <div className="h-full flex flex-col lg:flex-row overflow-hidden">
-        {/* Left Navigation & Hazard Intelligence Drawer */}
-        <aside className="w-full lg:w-[410px] shrink-0 border-b lg:border-b-0 lg:border-r border-slate-800 bg-[#0d1117] flex flex-col max-h-[50vh] lg:max-h-full overflow-y-auto">
-          <div className="p-4 space-y-4">
-            {/* Route Planner */}
-            <form
-              onSubmit={handleCalculateRoute}
-              className="rounded-xl border border-slate-800 bg-[#131922] p-3.5 space-y-3"
+  const panelBody = (
+    <div className="p-4 space-y-4">
+      {/* Live Ride Voice Unlock Banner (ideal for phones) */}
+      <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={toggleLiveRide}
+          className={`flex-1 min-h-[44px] flex items-center justify-center gap-2 px-3 py-2.5 rounded-xl border text-xs font-semibold transition-colors ${
+            liveRideActive
+              ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-300'
+              : 'bg-sky-600/20 hover:bg-sky-600/30 border-sky-500/40 text-sky-300'
+          }`}
+        >
+          <Radio className={`w-4 h-4 ${liveRideActive ? 'animate-pulse text-emerald-400' : ''}`} />
+          {liveRideActive ? 'Live GPS Ride Alerts Active' : 'Start Live Ride Alerts (GPS + Voice)'}
+        </button>
+      </div>
+
+      {/* Route Planner */}
+      <form
+        onSubmit={handleCalculateRoute}
+        className="rounded-xl border border-slate-800 bg-[#131922] p-3.5 space-y-3"
+      >
+        <div className="flex items-center justify-between">
+          <span className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
+            <Navigation className="w-3.5 h-3.5 text-sky-400" />
+            Route Navigation
+          </span>
+          <Link
+            to="/report"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-amber-300 hover:text-amber-200 min-h-[32px]"
+          >
+            <Plus className="w-3.5 h-3.5" />
+            Report Hazard
+          </Link>
+        </div>
+
+        <div className="space-y-2">
+          <div>
+            <label className="text-[11px] text-slate-400">Source (Bengaluru Demo)</label>
+            <select
+              value={sourceIdx}
+              onChange={(e) => setSourceIdx(Number(e.target.value))}
+              className="w-full mt-0.5 px-3 py-2.5 rounded-lg bg-[#0d1117] border border-slate-700 text-sm md:text-xs text-white"
             >
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
-                  <Navigation className="w-3.5 h-3.5 text-sky-400" />
-                  Route Navigation
-                </span>
-                <Link
-                  to="/report"
-                  className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200"
-                >
-                  <Plus className="w-3.5 h-3.5" />
-                  Report Hazard
-                </Link>
-              </div>
+              {presets.map((p, idx) => (
+                <option key={p.label} value={idx}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="text-[11px] text-slate-400">Destination</label>
+            <select
+              value={destIdx}
+              onChange={(e) => setDestIdx(Number(e.target.value))}
+              className="w-full mt-0.5 px-3 py-2.5 rounded-lg bg-[#0d1117] border border-slate-700 text-sm md:text-xs text-white"
+            >
+              {presets.map((p, idx) => (
+                <option key={p.label} value={idx}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </div>
+        </div>
 
-              <div className="space-y-2">
-                <div>
-                  <label className="text-[11px] text-slate-400">Source (Bengaluru Demo)</label>
-                  <select
-                    value={sourceIdx}
-                    onChange={(e) => setSourceIdx(Number(e.target.value))}
-                    className="w-full mt-0.5 px-2.5 py-2 rounded-lg bg-[#0d1117] border border-slate-700 text-xs text-white"
-                  >
-                    {presets.map((p, idx) => (
-                      <option key={p.label} value={idx}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="text-[11px] text-slate-400">Destination</label>
-                  <select
-                    value={destIdx}
-                    onChange={(e) => setDestIdx(Number(e.target.value))}
-                    className="w-full mt-0.5 px-2.5 py-2 rounded-lg bg-[#0d1117] border border-slate-700 text-xs text-white"
-                  >
-                    {presets.map((p, idx) => (
-                      <option key={p.label} value={idx}>
-                        {p.label}
-                      </option>
-                    ))}
-                  </select>
-                </div>
-              </div>
+        <div className="flex items-center gap-2">
+          <button
+            type="submit"
+            disabled={routeLoading}
+            className="flex-1 min-h-[44px] py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+          >
+            {routeLoading ? 'Analysing Corridor...' : 'Find Hazard-Aware Routes'}
+          </button>
+          <button
+            type="button"
+            onClick={toggleVoice}
+            title={voiceEnabled ? 'Mute voice alerts' : 'Enable voice alerts'}
+            className={`min-w-[44px] min-h-[44px] p-2 rounded-lg border text-xs flex items-center justify-center ${
+              voiceEnabled
+                ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
+                : 'bg-slate-800 border-slate-700 text-slate-400'
+            }`}
+          >
+            {voiceEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+          </button>
+        </div>
+      </form>
 
-              <div className="flex items-center gap-2">
+      {error && (
+        <div className="p-2.5 rounded-lg bg-red-500/15 border border-red-500/30 text-xs text-red-300">
+          {error}
+        </div>
+      )}
+
+      {/* Route Alternatives & Voice Alert Simulator */}
+      {routeResult && (
+        <div className="space-y-3">
+          <div className="text-[11px] text-slate-400 bg-[#131922] rounded-lg p-2.5 border border-slate-800">
+            {routeResult.provider_note}
+          </div>
+
+          <div className="space-y-2">
+            {routeResult.routes.map((rt) => {
+              const selected = rt.route_index === selectedRouteIdx;
+              return (
                 <button
-                  type="submit"
-                  disabled={routeLoading}
-                  className="flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors disabled:opacity-50"
+                  key={rt.route_index}
+                  onClick={() => {
+                    setSelectedRouteIdx(rt.route_index);
+                    voiceAlerts.resetSession();
+                    setSpokenIds([]);
+                  }}
+                  className={`w-full text-left p-3 rounded-xl border transition-colors ${
+                    selected
+                      ? 'bg-sky-500/10 border-sky-500/50'
+                      : 'bg-[#131922] border-slate-800 hover:border-slate-700'
+                  }`}
                 >
-                  {routeLoading ? 'Analysing Corridor...' : 'Find Hazard-Aware Routes'}
+                  <div className="flex items-center justify-between">
+                    <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                      <RouteIcon className="w-3.5 h-3.5 text-sky-400" />
+                      {rt.label}
+                    </span>
+                    <span className="text-xs font-semibold text-slate-200">
+                      {(rt.distance_meters / 1000).toFixed(1)} km •{' '}
+                      {Math.round(rt.duration_seconds / 60)} min
+                    </span>
+                  </div>
+                  <div className="flex items-center justify-between mt-1.5 text-[11px]">
+                    <span
+                      className={
+                        rt.hazard_count > 0 ? 'text-amber-300 font-medium' : 'text-slate-400'
+                      }
+                    >
+                      {rt.hazard_count} reported hazard(s) • Risk {rt.route_risk_score}/100
+                    </span>
+                    {rt.accident_zones_near_route > 0 && (
+                      <span className="text-red-400">
+                        {rt.accident_zones_near_route} accident zone(s)
+                      </span>
+                    )}
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-1">{rt.comparison_note}</div>
+                </button>
+              );
+            })}
+          </div>
+
+          {activeRoute && (
+            <div className="rounded-xl border border-slate-800 bg-[#131922] p-3 space-y-2.5">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-white flex items-center gap-1.5">
+                  <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
+                  Ahead-on-Route Voice Warnings
+                </span>
+                <span className="text-[10px] text-slate-400">
+                  {spokenIds.length}/{activeRoute.hazards_on_route.length} alerted
+                </span>
+              </div>
+
+              <div className="flex gap-2">
+                <button
+                  type="button"
+                  onClick={triggerNextVoiceAlert}
+                  className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-medium"
+                >
+                  <Play className="w-3.5 h-3.5" />
+                  Simulate Next Alert
                 </button>
                 <button
                   type="button"
-                  onClick={toggleVoice}
-                  title={voiceEnabled ? 'Mute voice alerts' : 'Enable voice alerts'}
-                  className={`p-2 rounded-lg border text-xs ${
-                    voiceEnabled
-                      ? 'bg-emerald-500/15 border-emerald-500/30 text-emerald-400'
-                      : 'bg-slate-800 border-slate-700 text-slate-400'
-                  }`}
+                  onClick={triggerMultiAlertSummary}
+                  className="min-h-[40px] py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium"
                 >
-                  {voiceEnabled ? <Volume2 className="w-4 h-4" /> : <VolumeX className="w-4 h-4" />}
+                  Summary
                 </button>
               </div>
-            </form>
 
-            {error && (
-              <div className="p-2.5 rounded-lg bg-red-500/15 border border-red-500/30 text-red-300 text-xs">
-                {error}
-              </div>
-            )}
-
-            {/* Route Alternatives & Voice Alert Simulator */}
-            {routeResult && (
-              <div className="space-y-3">
-                <div className="text-[11px] text-slate-400 bg-[#131922] rounded-lg p-2.5 border border-slate-800">
-                  {routeResult.provider_note}
+              {lastAnnouncement && (
+                <div className="p-2 rounded-lg bg-[#0d1117] border border-slate-800 text-[11px] text-sky-300">
+                  {lastAnnouncement}
                 </div>
+              )}
 
-                <div className="space-y-2">
-                  {routeResult.routes.map((rt) => {
-                    const selected = rt.route_index === selectedRouteIdx;
+              {activeRoute.hazards_on_route.length > 0 && (
+                <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
+                  {activeRoute.hazards_on_route.map((hz) => {
+                    const alerted = spokenIds.includes(hz.id);
                     return (
-                      <button
-                        key={rt.route_index}
-                        onClick={() => {
-                          setSelectedRouteIdx(rt.route_index);
-                          voiceAlerts.resetSession();
-                          setSpokenIds([]);
-                        }}
-                        className={`w-full text-left p-3 rounded-xl border transition-colors ${
-                          selected
-                            ? 'bg-sky-500/10 border-sky-500/50'
-                            : 'bg-[#131922] border-slate-800 hover:border-slate-700'
+                      <div
+                        key={hz.id}
+                        className={`p-2 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
+                          alerted
+                            ? 'bg-slate-900/50 border-slate-800 text-slate-400'
+                            : 'bg-[#0d1117] border-slate-700 text-slate-200'
                         }`}
                       >
-                        <div className="flex items-center justify-between">
-                          <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                            <RouteIcon className="w-3.5 h-3.5 text-sky-400" />
-                            {rt.label}
-                          </span>
-                          <span className="text-xs font-semibold text-slate-200">
-                            {(rt.distance_meters / 1000).toFixed(1)} km •{' '}
-                            {Math.round(rt.duration_seconds / 60)} min
-                          </span>
+                        <div className="min-w-0">
+                          <div className="font-medium truncate">
+                            {CATEGORY_LABELS[hz.hazard_type]} • {hz.location_name}
+                          </div>
+                          <div className="text-[10px] text-slate-400">
+                            {(hz.distance_along_route_m / 1000).toFixed(2)} km ahead
+                          </div>
                         </div>
-                        <div className="flex items-center justify-between mt-1.5 text-[11px]">
-                          <span
-                            className={
-                              rt.hazard_count > 0 ? 'text-amber-300 font-medium' : 'text-slate-400'
-                            }
-                          >
-                            {rt.hazard_count} reported hazard(s) • Risk {rt.route_risk_score}/100
-                          </span>
-                          {rt.accident_zones_near_route > 0 && (
-                            <span className="text-red-400">
-                              {rt.accident_zones_near_route} accident zone(s)
-                            </span>
-                          )}
-                        </div>
-                        <div className="text-[11px] text-slate-400 mt-1">{rt.comparison_note}</div>
-                      </button>
+                        <span
+                          className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] ${
+                            SEVERITY_COLORS[hz.severity].badge
+                          }`}
+                        >
+                          {hz.severity}
+                        </span>
+                      </div>
                     );
                   })}
                 </div>
-
-                {/* Voice Alert Controls */}
-                {activeRoute && (
-                  <div className="rounded-xl border border-slate-800 bg-[#131922] p-3 space-y-2.5">
-                    <div className="flex items-center justify-between">
-                      <span className="text-xs font-semibold text-white flex items-center gap-1.5">
-                        <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                        Ahead-on-Route Voice Warnings
-                      </span>
-                      <span className="text-[10px] text-slate-400">
-                        {spokenIds.length}/{activeRoute.hazards_on_route.length} alerted
-                      </span>
-                    </div>
-
-                    <div className="flex gap-2">
-                      <button
-                        type="button"
-                        onClick={triggerNextVoiceAlert}
-                        className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-medium"
-                      >
-                        <Play className="w-3.5 h-3.5" />
-                        Simulate Next Alert
-                      </button>
-                      <button
-                        type="button"
-                        onClick={triggerMultiAlertSummary}
-                        className="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium"
-                      >
-                        Corridor Summary
-                      </button>
-                    </div>
-
-                    {lastAnnouncement && (
-                      <div className="p-2 rounded-lg bg-[#0d1117] border border-slate-800 text-[11px] text-sky-300">
-                        {lastAnnouncement}
-                      </div>
-                    )}
-
-                    {activeRoute.hazards_on_route.length > 0 && (
-                      <div className="space-y-1.5 max-h-40 overflow-y-auto pr-1">
-                        {activeRoute.hazards_on_route.map((hz) => {
-                          const alerted = spokenIds.includes(hz.id);
-                          return (
-                            <div
-                              key={hz.id}
-                              className={`p-2 rounded-lg border text-[11px] flex items-center justify-between gap-2 ${
-                                alerted
-                                  ? 'bg-slate-900/50 border-slate-800 text-slate-400'
-                                  : 'bg-[#0d1117] border-slate-700 text-slate-200'
-                              }`}
-                            >
-                              <div className="min-w-0">
-                                <div className="font-medium truncate">
-                                  {CATEGORY_LABELS[hz.hazard_type]} • {hz.location_name}
-                                </div>
-                                <div className="text-[10px] text-slate-400">
-                                  {(hz.distance_along_route_m / 1000).toFixed(2)} km ahead
-                                </div>
-                              </div>
-                              <span
-                                className={`shrink-0 px-1.5 py-0.5 rounded border text-[10px] ${
-                                  SEVERITY_COLORS[hz.severity].badge
-                                }`}
-                              >
-                                {hz.severity}
-                              </span>
-                            </div>
-                          );
-                        })}
-                      </div>
-                    )}
-                  </div>
-                )}
-              </div>
-            )}
-
-            {/* Map Layer Filters */}
-            <div className="rounded-xl border border-slate-800 bg-[#131922] p-3 space-y-2.5">
-              <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
-                  <Filter className="w-3.5 h-3.5 text-slate-400" />
-                  Map Layers &amp; Hazards ({filteredHazards.length})
-                </span>
-                <select
-                  value={categoryFilter}
-                  onChange={(e) => setCategoryFilter(e.target.value)}
-                  className="px-2 py-1 rounded bg-[#0d1117] border border-slate-700 text-[11px] text-slate-200"
-                >
-                  <option value="ALL">All Categories</option>
-                  <option value="POTHOLE">Potholes</option>
-                  <option value="SPEED_BREAKER">Speed Breakers</option>
-                  <option value="WATERLOGGING">Waterlogging</option>
-                  <option value="DAMAGED_ROAD">Damaged Roads</option>
-                  <option value="BROKEN_SURFACE">Broken Surfaces</option>
-                </select>
-              </div>
-              <div className="flex flex-wrap gap-3 text-[11px] text-slate-300">
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showSegments}
-                    onChange={(e) => setShowSegments(e.target.checked)}
-                    className="rounded border-slate-700"
-                  />
-                  Risk Corridors
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showZones}
-                    onChange={(e) => setShowZones(e.target.checked)}
-                    className="rounded border-slate-700"
-                  />
-                  Accident Zones (DEMO)
-                </label>
-                <label className="flex items-center gap-1.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={showResolved}
-                    onChange={(e) => setShowResolved(e.target.checked)}
-                    className="rounded border-slate-700"
-                  />
-                  Show Resolved
-                </label>
-              </div>
+              )}
             </div>
+          )}
+        </div>
+      )}
 
-            {/* Hazard List Cards */}
-            <div className="space-y-3">
-              {filteredHazards.slice(0, 8).map((h) => (
-                <HazardCard
-                  key={h.id}
-                  hazard={h}
-                  compact
-                  onConfirm={handleConfirmHazard}
-                  confirmLoading={confirmingId === h.id}
-                />
-              ))}
-            </div>
-          </div>
+      {/* Map Layer Filters */}
+      <div className="rounded-xl border border-slate-800 bg-[#131922] p-3 space-y-2.5">
+        <div className="flex items-center justify-between gap-2">
+          <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+            <Filter className="w-3.5 h-3.5 text-slate-400" />
+            Map Layers ({filteredHazards.length})
+          </span>
+          <select
+            value={categoryFilter}
+            onChange={(e) => setCategoryFilter(e.target.value)}
+            className="px-2 py-1.5 rounded bg-[#0d1117] border border-slate-700 text-xs text-slate-200"
+          >
+            <option value="ALL">All Categories</option>
+            <option value="POTHOLE">Potholes</option>
+            <option value="SPEED_BREAKER">Speed Breakers</option>
+            <option value="WATERLOGGING">Waterlogging</option>
+            <option value="DAMAGED_ROAD">Damaged Roads</option>
+            <option value="BROKEN_SURFACE">Broken Surfaces</option>
+          </select>
+        </div>
+        <div className="flex flex-wrap gap-3 text-xs text-slate-300">
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showSegments}
+              onChange={(e) => setShowSegments(e.target.checked)}
+              className="rounded border-slate-700"
+            />
+            Risk Corridors
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showZones}
+              onChange={(e) => setShowZones(e.target.checked)}
+              className="rounded border-slate-700"
+            />
+            Accident Zones
+          </label>
+          <label className="flex items-center gap-1.5 cursor-pointer">
+            <input
+              type="checkbox"
+              checked={showResolved}
+              onChange={(e) => setShowResolved(e.target.checked)}
+              className="rounded border-slate-700"
+            />
+            Resolved
+          </label>
+        </div>
+      </div>
+
+      {/* Hazard List Cards */}
+      <div className="space-y-3">
+        {filteredHazards.slice(0, 8).map((h) => (
+          <HazardCard
+            key={h.id}
+            hazard={h}
+            compact
+            onConfirm={handleConfirmHazard}
+            confirmLoading={confirmingId === h.id}
+          />
+        ))}
+      </div>
+    </div>
+  );
+
+  return (
+    <Layout fullHeight>
+      <div className="relative h-full flex flex-col lg:flex-row overflow-hidden">
+        {/* Desktop Left Navigation & Hazard Intelligence Drawer */}
+        <aside className="hidden lg:flex w-[410px] shrink-0 border-r border-slate-800 bg-[#0d1117] flex-col h-full overflow-y-auto">
+          {panelBody}
         </aside>
 
-        {/* Central Interactive Map */}
-        <section className="flex-1 relative min-h-[360px]">
+        {/* Central Full-Screen Interactive Map */}
+        <section className="flex-1 relative h-full w-full">
           <RouteMap
             hazards={filteredHazards}
             segments={showSegments ? segments : []}
@@ -492,7 +616,7 @@ export const CommuterMapPage: React.FC = () => {
             center={mapCenter}
           />
 
-          {/* Top Floating Transparency Strip */}
+          {/* Top Floating Transparency Strip (desktop) */}
           <div className="hidden md:flex items-center gap-3 absolute top-3 left-14 z-30 px-3.5 py-2 rounded-xl bg-[#131922]/90 border border-slate-700/80 backdrop-blur text-[11px] text-slate-300 shadow-lg">
             <span className="flex items-center gap-1 text-amber-300 font-medium">
               <AlertTriangle className="w-3.5 h-3.5" />
@@ -508,6 +632,53 @@ export const CommuterMapPage: React.FC = () => {
               <CheckCircle2 className="w-3.5 h-3.5" />
               Bengaluru Demo Seed Active
             </span>
+          </div>
+
+          {/* Mobile Quick Floating Voice Announcement Chip */}
+          {lastAnnouncement && !mobileSheetOpen && (
+            <div className="lg:hidden absolute top-3 left-14 right-16 z-30 px-3 py-2 rounded-xl bg-[#131922]/95 border border-sky-500/40 text-[11px] text-sky-200 shadow-lg truncate">
+              {lastAnnouncement}
+            </div>
+          )}
+
+          {/* Mobile Collapsible Bottom Sheet */}
+          <div
+            className={`lg:hidden absolute inset-x-0 bottom-0 z-40 rounded-t-2xl border-t border-slate-700 bg-[#0d1117]/95 backdrop-blur shadow-2xl flex flex-col transition-all duration-200 ${
+              mobileSheetOpen ? 'max-h-[76dvh]' : 'h-16'
+            }`}
+          >
+            <button
+              type="button"
+              onClick={() => setMobileSheetOpen((v) => !v)}
+              className="w-full shrink-0 px-4 h-16 flex items-center justify-between gap-3 text-left"
+            >
+              <div className="flex items-center gap-2.5 min-w-0">
+                <div className="w-8 h-8 rounded-lg bg-sky-500/15 border border-sky-500/30 flex items-center justify-center shrink-0">
+                  <Navigation className="w-4 h-4 text-sky-400" />
+                </div>
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-white truncate">
+                    {activeRoute
+                      ? `${activeRoute.label} • ${activeRoute.hazard_count} hazard(s)`
+                      : `Route Planner & ${filteredHazards.length} Hazards`}
+                  </div>
+                  <div className="text-[11px] text-slate-400 truncate">
+                    {mobileSheetOpen ? 'Tap to return to full map' : 'Tap to plan route or trigger voice alerts'}
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-2 shrink-0 text-sky-400">
+                {mobileSheetOpen ? (
+                  <ChevronDown className="w-5 h-5" />
+                ) : (
+                  <ChevronUp className="w-5 h-5" />
+                )}
+              </div>
+            </button>
+
+            {mobileSheetOpen && (
+              <div className="flex-1 overflow-y-auto border-t border-slate-800">{panelBody}</div>
+            )}
           </div>
         </section>
       </div>

@@ -1,0 +1,19 @@
+{
+  "name": "RouteIQ — Road Intelligence & Safety",
+  "short_name": "RouteIQ",
+  "description": "Know the road before you ride. AI hazard detection, hazard-aware routing, voice warnings, and NGO repair coordination.",
+  "start_url": "/map",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#090c10",
+  "theme_color": "#090c10",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

@@ -1,6 +1,8 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI
+from pathlib import Path
+from fastapi import FastAPI, HTTPException, status
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
@@ -9,6 +11,7 @@ from .routers import accident_zones, admin, agent, ai, auth, hazards, ngo, osm, 
 from .seed import initialize_agent_for_demo, seed_demo_data
 
 settings = get_settings()
+FRONTEND_DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
 
 
 @asynccontextmanager
@@ -63,3 +66,32 @@ app.include_router(accident_zones.router, prefix="/api")
 app.include_router(ngo.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
+
+
+# Single-service deployment: serve built React SPA if frontend/dist exists
+if FRONTEND_DIST_DIR.exists() and (FRONTEND_DIST_DIR / "index.html").is_file():
+    assets_dir = FRONTEND_DIST_DIR / "assets"
+    if assets_dir.exists():
+        app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="frontend-assets")
+
+    dist_root = FRONTEND_DIST_DIR.resolve()
+
+    @app.get("/", include_in_schema=False)
+    def serve_spa_root():
+        return FileResponse(str(dist_root / "index.html"))
+
+    @app.get("/{full_path:path}", include_in_schema=False)
+    def serve_spa_fallback(full_path: str):
+        if (
+            full_path == "api"
+            or full_path.startswith("api/")
+            or full_path == "uploads"
+            or full_path.startswith("uploads/")
+        ):
+            raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not found")
+
+        candidate = (dist_root / full_path).resolve()
+        if candidate.is_file() and dist_root in candidate.parents:
+            return FileResponse(str(candidate))
+
+        return FileResponse(str(dist_root / "index.html"))

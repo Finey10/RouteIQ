@@ -80,7 +80,9 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   zoom = 13,
   showLegend = true,
 }) => {
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
 
   return (
     <div className="relative w-full h-full">
@@ -278,7 +280,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         <button
           onClick={onLocateMe}
           title="Center on my GPS location"
-          className="absolute bottom-24 right-3 z-30 p-2.5 rounded-xl bg-[#131922]/95 border border-slate-700 text-slate-200 hover:bg-slate-800 shadow-lg transition-colors"
+          className="absolute top-3 right-3 md:top-auto md:bottom-24 z-30 min-w-[44px] min-h-[44px] p-2.5 rounded-xl bg-[#131922]/95 border border-slate-700 text-slate-200 hover:bg-slate-800 shadow-lg transition-colors flex items-center justify-center"
         >
           <LocateFixed className="w-4 h-4 text-sky-400" />
         </button>
@@ -286,14 +288,14 @@ export const RouteMap: React.FC<RouteMapProps> = ({
 
       {/* Map Legend */}
       {showLegend && (
-        <div className="absolute bottom-4 right-3 z-30">
+        <div className="absolute top-16 right-3 md:top-auto md:bottom-4 z-30">
           {!legendOpen ? (
             <button
               onClick={() => setLegendOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#131922]/95 border border-slate-700 text-xs font-medium text-slate-200 shadow-lg"
+              className="flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-xl bg-[#131922]/95 border border-slate-700 text-xs font-medium text-slate-200 shadow-lg"
             >
               <Layers className="w-3.5 h-3.5 text-sky-400" />
-              Map Legend
+              Legend
             </button>
           ) : (
             <div className="w-60 rounded-xl bg-[#131922]/95 border border-slate-700/90 p-3 shadow-xl text-[11px] space-y-2 backdrop-blur">
