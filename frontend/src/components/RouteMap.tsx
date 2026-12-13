@@ -99,13 +99,13 @@ function getTileConfig(mode: Exclude<MapMode, 'google'>): LeafletTileConfig {
     case 'dark':
     default:
       return {
-        id: 'carto-dark',
-        url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+        id: 'osm-dark',
+        url: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
         attribution:
-          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; CARTO',
+          '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors',
         tileSize: 256,
         zoomOffset: 0,
-        maxZoom: 20,
+        maxZoom: 19,
       };
   }
 }
@@ -238,7 +238,9 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         <MapContainer
           center={center}
           zoom={zoom}
-          className="w-full h-full z-10"
+          className={`w-full h-full z-10 ${
+            activeTileConfig.id === 'osm-dark' ? 'aegis-dark-tiles' : ''
+          }`}
           zoomControl={true}
         >
           <MapController center={center} zoom={zoom} />
