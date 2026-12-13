@@ -57,9 +57,7 @@ export const AIDetectionPage: React.FC = () => {
     img.src = previewUrl;
   }, [previewUrl, result]);
 
-  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawFile = e.target.files?.[0];
-    if (!rawFile) return;
+  const runAnalysisOnFile = async (rawFile: File) => {
     setError(null);
     setResult(null);
     setLoading(true);
@@ -72,6 +70,23 @@ export const AIDetectionPage: React.FC = () => {
       setError(err instanceof Error ? err.message : 'AI analysis failed');
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
+    await runAnalysisOnFile(rawFile);
+  };
+
+  const handleLoadSample = async (samplePath: string, filename: string) => {
+    try {
+      const res = await fetch(samplePath);
+      const blob = await res.blob();
+      const file = new File([blob], filename, { type: 'image/png' });
+      await runAnalysisOnFile(file);
+    } catch {
+      setError('Could not load sample road image.');
     }
   };
 
@@ -150,6 +165,34 @@ export const AIDetectionPage: React.FC = () => {
                     className="hidden"
                   />
                 </label>
+              </div>
+              <div className="pt-2 border-t border-slate-800/80 w-full flex flex-wrap items-center justify-center gap-2">
+                <span className="text-[11px] text-slate-400">1-Click Offline Samples:</span>
+                <button
+                  type="button"
+                  onClick={() => handleLoadSample('/samples/pothole_sample.png', 'pothole_sample.png')}
+                  className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[11px] font-medium"
+                >
+                  Pothole Sample
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleLoadSample('/samples/waterlogging_sample.png', 'waterlogging_sample.png')
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[11px] font-medium"
+                >
+                  Waterlogging Sample
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleLoadSample('/samples/damaged_road_sample.png', 'damaged_road_sample.png')
+                  }
+                  className="px-2.5 py-1 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 text-[11px] font-medium"
+                >
+                  Damaged Road Sample
+                </button>
               </div>
             </div>
 

@@ -26,7 +26,11 @@ class Settings(BaseSettings):
 
     # AI Model Configuration (optional custom pothole-trained YOLOv8 weights)
     yolo_model_path: str = ""
+    yolo_model_url: str = ""
     ai_confidence_threshold: float = 0.25
+
+    # External Bot / Dashcam Webhook Secret (optional; if set, requires X-Webhook-Secret header)
+    webhook_secret: str = ""
 
     # External OSM / OSRM endpoints
     osrm_base_url: str = "https://router.project-osrm.org"

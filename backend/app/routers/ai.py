@@ -1,7 +1,9 @@
-from fastapi import APIRouter, File, HTTPException, UploadFile, status
+from typing import Optional
+from fastapi import APIRouter, File, Form, HTTPException, UploadFile, status
 from ..config import get_settings
 from ..schemas import AIDetectionResponse
 from ..services.ai_detector import detector_service
+from ..services.anti_spoof import extract_exif_audit
 
 router = APIRouter(prefix="/ai", tags=["AI Road Hazard Detection"])
 settings = get_settings()
@@ -11,11 +13,21 @@ ALLOWED_MIME_TYPES = {"image/jpeg", "image/jpg", "image/png", "image/webp"}
 
 @router.get("/status")
 def get_ai_status():
-    return detector_service.get_status()
+    return {
+        **detector_service.get_status(),
+        "yolo_model_url_configured": bool(settings.yolo_model_url.strip()),
+        "deployment_note": (
+            "Set YOLO_MODEL_PATH to pothole .pt weights (or use scripts/download_yolo_weights.py on >=2GB RAM instances)."
+        ),
+    }
 
 
 @router.post("/detect", response_model=AIDetectionResponse)
-async def detect_road_hazard(file: UploadFile = File(...)):
+async def detect_road_hazard(
+    file: UploadFile = File(...),
+    latitude: Optional[float] = Form(default=None),
+    longitude: Optional[float] = Form(default=None),
+):
     if file.content_type not in ALLOWED_MIME_TYPES:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
@@ -34,6 +46,7 @@ async def detect_road_hazard(file: UploadFile = File(...)):
 
     try:
         result = detector_service.analyze_image_bytes(raw)
+        result["exif_audit"] = extract_exif_audit(raw, reported_lat=latitude, reported_lng=longitude)
         return AIDetectionResponse(**result)
     except ValueError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))

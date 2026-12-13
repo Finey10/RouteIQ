@@ -107,3 +107,10 @@ export const userLocationIcon = L.divIcon({
   iconSize: [18, 18],
   iconAnchor: [9, 9],
 });
+
+export const simulatedRiderIcon = L.divIcon({
+  html: `<div style="width:22px;height:22px;border-radius:9999px;background:#f59e0b;border:3px solid #ffffff;box-shadow:0 0 0 8px rgba(245,158,11,0.35);"></div>`,
+  className: 'aegis-rider-marker',
+  iconSize: [22, 22],
+  iconAnchor: [11, 11],
+});
