@@ -108,24 +108,29 @@ export const AIDetectionPage: React.FC = () => {
               className={`px-3 py-1 rounded-full text-xs font-semibold border ${
                 aiStatus.yolo_loaded
                   ? 'bg-emerald-500/15 text-emerald-600 dark:text-emerald-400 border-emerald-500/30'
-                  : 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/30'
+                  : 'bg-sky-500/10 text-sky-700 dark:text-sky-300 border-sky-500/30'
               }`}
             >
-              {aiStatus.yolo_loaded ? 'YOLO LIVE MODEL' : 'SIMULATED FALLBACK MODE'}
+              {aiStatus.yolo_loaded ? 'YOLO LIVE MODEL' : 'OPENCV EDGE MODE (SIMULATED)'}
             </span>
           )}
         </div>
 
         {aiStatus && !aiStatus.yolo_loaded && (
-          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200 flex gap-3">
-            <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-700 dark:text-amber-300" />
+          <div className="rounded-xl border border-sky-500/25 bg-sky-500/10 p-4 text-xs text-slate-700 dark:text-sky-200 flex gap-3">
+            <Info className="w-4 h-4 shrink-0 mt-0.5 text-sky-600 dark:text-sky-300" />
             <div>
-              <div className="font-semibold mb-0.5">Transparent Fallback Notice</div>
+              <div className="font-semibold text-slate-900 dark:text-white mb-0.5">
+                OpenCV Road-Surface Heuristic Active (Transparent Simulated Fallback)
+              </div>
               <p className="leading-relaxed">
-                {aiStatus.note} To enable live pothole YOLO inference, set{' '}
-                <code className="px-1 py-0.5 rounded bg-black/40">YOLO_MODEL_PATH</code> in{' '}
-                <code className="px-1 py-0.5 rounded bg-black/40">backend/.env</code> to a trained
-                pothole <code className="px-1 py-0.5 rounded bg-black/40">.pt</code> weights file.
+                Inspecting uploaded road photos via server-side OpenCV contour, roughness, and edge
+                analysis. Detections are transparently flagged as simulated and always require
+                human review before dispatch; custom YOLOv8 pothole weights can be attached via{' '}
+                <code className="px-1 py-0.5 rounded bg-slate-900/10 dark:bg-black/40">
+                  YOLO_MODEL_PATH
+                </code>{' '}
+                on high-RAM hosts.
               </p>
             </div>
           </div>
