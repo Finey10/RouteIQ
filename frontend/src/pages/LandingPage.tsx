@@ -29,7 +29,7 @@ export const LandingPage: React.FC = () => {
             </h1>
 
             <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
-              RouteIQ combines OpenStreetMap routing, explainable road-condition risk scoring,
+              Aegis combines OpenStreetMap routing, explainable road-condition risk scoring,
               computer vision hazard detection, an autonomous Hazard Intelligence Agent with
               human-in-the-loop approvals, and an NGO repair workflow in one unified platform.
             </p>

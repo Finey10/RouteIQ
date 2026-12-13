@@ -1,5 +1,5 @@
 """
-RouteIQ Hazard Intelligence Agent Orchestrator.
+Aegis Hazard Intelligence Agent Orchestrator.
 
 Implements an explainable, tool-calling agent workflow with strict human-in-the-loop
 controls for sensitive actions (confirming hazards, assigning repairs, marking

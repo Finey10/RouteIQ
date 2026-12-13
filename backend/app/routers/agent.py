@@ -29,7 +29,7 @@ from ..security import require_roles
 from ..services.agent_tools import evaluate_hazard_sla
 from ..services.hazard_agent import hazard_agent
 
-router = APIRouter(prefix="/agent", tags=["RouteIQ Hazard Intelligence Agent"])
+router = APIRouter(prefix="/agent", tags=["Aegis Hazard Intelligence Agent"])
 
 
 def serialize_recommendation(rec: AgentRecommendation) -> AgentRecommendationOut:

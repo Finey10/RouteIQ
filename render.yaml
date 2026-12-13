@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: routeiq
+    name: aegis
     runtime: python
     plan: free
     buildCommand: >-

@@ -1,7 +1,7 @@
 """
 Browserless managed-browser service.
 
-RouteIQ browser workflows can run against a Browserless managed Chromium instead
+Aegis browser workflows can run against a Browserless managed Chromium instead
 of a locally installed browser. The API token is read from BROWSERLESS_TOKEN
 (backend/.env or the environment), so no credential lives in code or in the
 repository.

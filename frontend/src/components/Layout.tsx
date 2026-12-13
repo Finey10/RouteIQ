@@ -87,7 +87,7 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
             </div>
             <div>
               <div className="flex items-center gap-2">
-                <span className="font-bold tracking-tight text-white text-base">RouteIQ</span>
+                <span className="font-bold tracking-tight text-white text-base">Aegis</span>
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
                   Demo Mode
                 </span>

@@ -32,7 +32,7 @@ const VolunteerDashboardPage = lazy(() =>
 
 const RouteFallback: React.FC = () => (
   <div className="min-h-screen bg-[#090c10] text-slate-400 flex items-center justify-center text-sm">
-    Loading RouteIQ view...
+    Loading Aegis view...
   </div>
 );
 

@@ -1,5 +1,5 @@
 """
-Bengaluru Demo Dataset Seeder for RouteIQ.
+Bengaluru Demo Dataset Seeder for Aegis.
 
 All demo records are explicitly flagged with `is_demo=True` and clearly
 distinguished from live commuter/OSM/verified data in the UI and API.
@@ -39,11 +39,11 @@ def seed_demo_data(db: Session, force: bool = False) -> dict:
 
     # 1. Seed Users (one per role for 1-click hackathon demo + normal auth)
     demo_users_spec = [
-        ("Aarav Commuter", "commuter@routeiq.demo", "RouteIQ@123", UserRole.COMMUTER, "Bengaluru"),
-        ("Vikram Volunteer", "volunteer@routeiq.demo", "RouteIQ@123", UserRole.VOLUNTEER, "Bengaluru"),
-        ("Meera NGO Lead", "ngo@routeiq.demo", "RouteIQ@123", UserRole.NGO_COORDINATOR, "Bengaluru"),
-        ("Rohan Admin", "admin@routeiq.demo", "RouteIQ@123", UserRole.ADMIN, "Bengaluru"),
-        ("Priya Volunteer", "priya.vol@routeiq.demo", "RouteIQ@123", UserRole.VOLUNTEER, "Bengaluru"),
+        ("Aarav Commuter", "commuter@aegis.demo", "Aegis@123", UserRole.COMMUTER, "Bengaluru"),
+        ("Vikram Volunteer", "volunteer@aegis.demo", "Aegis@123", UserRole.VOLUNTEER, "Bengaluru"),
+        ("Meera NGO Lead", "ngo@aegis.demo", "Aegis@123", UserRole.NGO_COORDINATOR, "Bengaluru"),
+        ("Rohan Admin", "admin@aegis.demo", "Aegis@123", UserRole.ADMIN, "Bengaluru"),
+        ("Priya Volunteer", "priya.vol@aegis.demo", "Aegis@123", UserRole.VOLUNTEER, "Bengaluru"),
     ]
 
     users_by_email = {}
@@ -61,10 +61,10 @@ def seed_demo_data(db: Session, force: bool = False) -> dict:
             db.flush()
         users_by_email[email] = existing
 
-    commuter = users_by_email["commuter@routeiq.demo"]
-    volunteer = users_by_email["volunteer@routeiq.demo"]
-    volunteer2 = users_by_email["priya.vol@routeiq.demo"]
-    ngo = users_by_email["ngo@routeiq.demo"]
+    commuter = users_by_email["commuter@aegis.demo"]
+    volunteer = users_by_email["volunteer@aegis.demo"]
+    volunteer2 = users_by_email["priya.vol@aegis.demo"]
+    ngo = users_by_email["ngo@aegis.demo"]
 
     if db.query(HazardReport).count() > 0 and not force:
         db.commit()

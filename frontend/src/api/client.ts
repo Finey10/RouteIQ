@@ -23,14 +23,14 @@ import type {
 const API_BASE = import.meta.env.VITE_API_BASE_URL || '/api';
 
 export function getStoredToken(): string | null {
-  return localStorage.getItem('routeiq_token');
+  return localStorage.getItem('aegis_token');
 }
 
 export function setStoredToken(token: string | null): void {
   if (token) {
-    localStorage.setItem('routeiq_token', token);
+    localStorage.setItem('aegis_token', token);
   } else {
-    localStorage.removeItem('routeiq_token');
+    localStorage.removeItem('aegis_token');
   }
 }
 

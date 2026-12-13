@@ -1,9 +1,9 @@
-# RouteIQ — AI-Powered Road Intelligence & Safety Navigation Platform
+# Aegis — AI-Powered Road Intelligence & Safety Navigation Platform
 
 **Tagline:** *Know the road before you ride.*  
 **Team:** C#Coda (Vanlallawmsanga,Mrinal Kumar, Deborah Lalnuntluangi, Ruth Vanlalruati)
 
-RouteIQ helps commuters identify dangerous road conditions (potholes, unmarked speed breakers, waterlogging, damaged road surfaces, and illustrative accident-prone zones) before reaching them, while enabling NGOs and volunteers to verify, assign, track, and resolve repairs.
+Aegis helps commuters identify dangerous road conditions (potholes, unmarked speed breakers, waterlogging, damaged road surfaces, and illustrative accident-prone zones) before reaching them, while enabling NGOs and volunteers to verify, assign, track, and resolve repairs.
 
 ---
 
@@ -66,7 +66,7 @@ RouteIQ helps commuters identify dangerous road conditions (potholes, unmarked s
 ### Prerequisites
 - Python 3.11+
 - Node.js 20+ & npm
-- Optional: PostgreSQL 16 (via Docker or local install; defaults to local SQLite `routeiq.db` for zero-config MVP dev)
+- Optional: PostgreSQL 16 (via Docker or local install; defaults to local SQLite `aegis.db` for zero-config MVP dev)
 
 ### 1. Backend Setup
 ```bash
@@ -99,11 +99,11 @@ python scripts/browserless_example.py
 
 The example prints the title of `https://example.com/` from the remote browser. The connection URL is `<BROWSERLESS_BASE_URL>/chromium/playwright?token=...`; `BROWSERLESS_BASE_URL` defaults to `wss://production-sfo.browserless.io`, and `production-lon` or `production-ams` work for Europe. Playwright's native protocol needs your local Playwright version to match the Browserless server, so keep `playwright` in `requirements.txt` current. The URL builder and `browserless_page()` live in `backend/app/services/browserless.py`, so other Playwright workflows can reuse them.
 ### Demo Mode Credentials (Pre-Seeded in Bengaluru)
-Use the 1-click Demo Switcher at `/auth` or sign in manually (password for all demo accounts: `RouteIQ@123`):
-- **Commuter:** `commuter@routeiq.demo`
-- **Volunteer:** `volunteer@routeiq.demo`
-- **NGO Coordinator:** `ngo@routeiq.demo`
-- **Administrator:** `admin@routeiq.demo`
+Use the 1-click Demo Switcher at `/auth` or sign in manually (password for all demo accounts: `Aegis@123`):
+- **Commuter:** `commuter@aegis.demo`
+- **Volunteer:** `volunteer@aegis.demo`
+- **NGO Coordinator:** `ngo@aegis.demo`
+- **Administrator:** `admin@aegis.demo`
 
 ---
 

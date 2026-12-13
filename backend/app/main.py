@@ -30,7 +30,7 @@ async def lifespan(_: FastAPI):
 app = FastAPI(
     title=settings.app_name,
     version=settings.app_version,
-    description="RouteIQ — AI-Powered Road Intelligence & Safety Navigation Platform API",
+    description="Aegis — AI-Powered Road Intelligence & Safety Navigation Platform API",
     lifespan=lifespan,
 )
 

@@ -111,7 +111,7 @@ export const AgentConsolePage: React.FC = () => {
       <Layout>
         <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
           <Bot className="w-10 h-10 text-sky-400 mx-auto" />
-          <h1 className="text-xl font-bold text-white">RouteIQ Hazard Intelligence Agent</h1>
+          <h1 className="text-xl font-bold text-white">Aegis Hazard Intelligence Agent</h1>
           <p className="text-sm text-slate-400">
             Sign in as an NGO Coordinator, Administrator, or Volunteer to inspect agent orchestration
             logs, SLA monitoring, and human-in-the-loop approvals.
@@ -135,7 +135,7 @@ export const AgentConsolePage: React.FC = () => {
           <div>
             <h1 className="text-2xl font-bold text-white flex items-center gap-2.5">
               <Bot className="w-6 h-6 text-sky-400" />
-              RouteIQ Hazard Intelligence Agent
+              Aegis Hazard Intelligence Agent
             </h1>
             <p className="text-sm text-slate-400 mt-1">
               Tool-calling orchestration for AI vision triage, duplicate detection, road risk scoring,
