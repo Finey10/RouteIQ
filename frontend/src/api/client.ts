@@ -1,6 +1,12 @@
 import type {
   AIDetectionResponse,
   AccidentZone,
+  AgentActivityLog,
+  AgentHazardDetail,
+  AgentOverview,
+  AgentRecommendation,
+  AgentRun,
+  AgentToolDefinition,
   HazardCategory,
   HazardReport,
   NGOAnalytics,
@@ -247,4 +253,61 @@ export const api = {
       ai_service: { yolo_loaded: boolean; model_status: string; note: string };
       counts: { users: number; hazards: number; accident_zones: number };
     }>('/admin/system-status'),
+
+  // Hazard Intelligence Agent
+  getAgentTools: () => request<AgentToolDefinition[]>('/agent/tools'),
+
+  getAgentOverview: () => request<AgentOverview>('/agent/overview'),
+
+  getHazardAgentTrace: (hazardId: number) =>
+    request<AgentHazardDetail>(`/agent/hazards/${hazardId}`),
+
+  runHazardAgentTriage: (
+    hazardId: number,
+    options?: { force_vision?: boolean; include_live_osm?: boolean }
+  ) =>
+    request<AgentRun>(`/agent/hazards/${hazardId}/triage`, {
+      method: 'POST',
+      body: JSON.stringify(options || { force_vision: false, include_live_osm: false }),
+    }),
+
+  runAgentOverdueMonitor: () =>
+    request<{
+      run_id: number;
+      scanned_count: number;
+      overdue_count: number;
+      overdue_cases: Record<string, unknown>[];
+      flagged_recommendation_ids: number[];
+    }>('/agent/monitor', { method: 'POST' }),
+
+  listAgentRecommendations: (params?: { status?: string; only_overdue?: boolean }) => {
+    const q = new URLSearchParams();
+    if (params?.status) q.set('status', params.status);
+    if (params?.only_overdue) q.set('only_overdue', 'true');
+    const qs = q.toString();
+    return request<AgentRecommendation[]>(`/agent/recommendations${qs ? `?${qs}` : ''}`);
+  },
+
+  decideAgentRecommendation: (
+    recId: number,
+    payload: {
+      decision: 'APPROVE' | 'MODIFY_AND_APPROVE' | 'REJECT';
+      volunteer_id?: number;
+      severity?: SeverityLevel;
+      notes?: string;
+    }
+  ) =>
+    request<AgentRecommendation>(`/agent/recommendations/${recId}/decide`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  listAgentActivityLogs: (params?: { hazard_id?: number; stage?: string; limit?: number }) => {
+    const q = new URLSearchParams();
+    if (params?.hazard_id !== undefined) q.set('hazard_id', String(params.hazard_id));
+    if (params?.stage) q.set('stage', params.stage);
+    if (params?.limit !== undefined) q.set('limit', String(params.limit));
+    const qs = q.toString();
+    return request<AgentActivityLog[]>(`/agent/activity-logs${qs ? `?${qs}` : ''}`);
+  },
 };

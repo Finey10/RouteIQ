@@ -115,6 +115,7 @@ export interface HazardReport {
   updated_at: string;
   assignments: VolunteerAssignment[];
   repair_evidence: RepairEvidence[];
+  agent_summary?: AgentHazardSummary | null;
 }
 
 export interface RoadSegment {
@@ -222,4 +223,133 @@ export interface VolunteerTaskItem {
     image_url?: string | null;
     is_demo: boolean;
   } | null;
+}
+
+export interface AgentActivityLog {
+  id: number;
+  run_id: number;
+  hazard_id?: number | null;
+  step_order: number;
+  stage: string;
+  stage_label: string;
+  step_status: 'COMPLETED' | 'SKIPPED' | 'FLAGGED' | 'PENDING_HUMAN' | 'FAILED' | string;
+  tool_name?: string | null;
+  tool_input?: Record<string, unknown> | null;
+  tool_output?: Record<string, unknown> | null;
+  decision_reason: string;
+  duration_ms: number;
+  created_at: string;
+}
+
+export interface AgentRuleTrace {
+  rule_id: string;
+  matched?: boolean;
+  outcome?: string;
+  reason: string;
+}
+
+export interface AgentRecommendation {
+  id: number;
+  run_id: number;
+  hazard_id: number;
+  hazard_location?: string | null;
+  hazard_area?: string | null;
+  hazard_type?: HazardCategory | null;
+  hazard_severity?: SeverityLevel | null;
+  hazard_repair_status?: RepairStatus | null;
+  hazard_risk_score?: number | null;
+  recommendation_type: string;
+  title: string;
+  rationale: string;
+  confidence: number;
+  priority: 'LOW' | 'MEDIUM' | 'HIGH' | 'URGENT' | string;
+  recommended_volunteer_id?: number | null;
+  recommended_volunteer_name?: string | null;
+  recommended_ngo_id?: number | null;
+  recommended_ngo_name?: string | null;
+  duplicate_of_hazard_id?: number | null;
+  suggested_severity?: SeverityLevel | null;
+  suggested_repair_status?: RepairStatus | null;
+  prepared_payload?: Record<string, unknown> | null;
+  rules_applied?: AgentRuleTrace[] | null;
+  requires_human_approval: boolean;
+  status: 'PENDING_APPROVAL' | 'APPROVED' | 'MODIFIED_APPROVED' | 'REJECTED' | 'SUPERSEDED' | string;
+  decided_by?: number | null;
+  decided_by_name?: string | null;
+  decision_notes: string;
+  decided_at?: string | null;
+  is_overdue_flag: boolean;
+  sla_hours?: number | null;
+  age_hours?: number | null;
+  created_at: string;
+}
+
+export interface AgentRun {
+  id: number;
+  hazard_id?: number | null;
+  trigger_type: string;
+  status: string;
+  final_action_recommended?: string | null;
+  decision_summary: string;
+  rules_triggered?: AgentRuleTrace[] | null;
+  context_snapshot?: Record<string, unknown> | null;
+  started_at: string;
+  completed_at?: string | null;
+  activities: AgentActivityLog[];
+  recommendations: AgentRecommendation[];
+}
+
+export interface AgentHazardSummary {
+  latest_run_id: number;
+  run_status: string;
+  final_action_recommended?: string | null;
+  decision_summary: string;
+  pending_recommendation_id?: number | null;
+  pending_recommendation_type?: string | null;
+  recommended_volunteer_name?: string | null;
+  is_overdue_flag: boolean;
+  stages: AgentActivityLog[];
+}
+
+export interface AgentHazardDetail {
+  hazard_id: number;
+  latest_run?: AgentRun | null;
+  runs: AgentRun[];
+  pending_recommendation?: AgentRecommendation | null;
+  recommendation_history: AgentRecommendation[];
+}
+
+export interface AgentToolDefinition {
+  name: string;
+  description: string;
+  input_schema: Record<string, unknown>;
+}
+
+export interface OverdueHazard {
+  hazard_id: number;
+  location_name: string;
+  area_name: string;
+  hazard_type: HazardCategory;
+  severity: SeverityLevel;
+  repair_status: RepairStatus;
+  age_hours: number;
+  sla_hours: number;
+  hours_overdue: number;
+  overdue_category: string;
+  recommendation_id?: number | null;
+}
+
+export interface AgentOverview {
+  total_runs: number;
+  total_tool_calls: number;
+  pending_approvals_count: number;
+  overdue_count: number;
+  duplicate_alerts_count: number;
+  approved_actions_count: number;
+  rejected_actions_count: number;
+  pending_recommendations: AgentRecommendation[];
+  overdue_hazards: OverdueHazard[];
+  recent_runs: AgentRun[];
+  recent_activities: AgentActivityLog[];
+  registered_tools: AgentToolDefinition[];
 }

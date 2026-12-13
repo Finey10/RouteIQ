@@ -2,20 +2,24 @@ import React, { useCallback, useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import {
   ArrowLeft,
+  Bot,
   CheckCircle2,
   Clock,
   Info,
   MapPin,
+  RefreshCw,
   ShieldAlert,
   ThumbsUp,
   UserCheck,
   Wrench,
 } from 'lucide-react';
 import { api } from '../api/client';
+import { AgentPipelineTimeline } from '../components/AgentPipelineTimeline';
+import { AgentRecommendationCard } from '../components/AgentRecommendationCard';
 import { Layout } from '../components/Layout';
 import { RouteMap } from '../components/RouteMap';
 import { useAuth } from '../context/AuthContext';
-import type { HazardReport } from '../types';
+import type { AgentHazardDetail, HazardReport, SeverityLevel, User } from '../types';
 import {
   CATEGORY_LABELS,
   SEVERITY_COLORS,
@@ -27,21 +31,35 @@ export const HazardDetailPage: React.FC = () => {
   const { id } = useParams<{ id: string }>();
   const { user } = useAuth();
   const [hazard, setHazard] = useState<HazardReport | null>(null);
+  const [agentDetail, setAgentDetail] = useState<AgentHazardDetail | null>(null);
+  const [volunteers, setVolunteers] = useState<User[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
+  const [triaging, setTriaging] = useState(false);
+  const [busyRecId, setBusyRecId] = useState<number | null>(null);
+
+  const canApprove = Boolean(user && ['NGO_COORDINATOR', 'ADMIN'].includes(user.role));
 
   const loadHazard = useCallback(async () => {
     if (!id) return;
+    const hid = Number(id);
     try {
-      const data = await api.getHazard(Number(id));
+      const [data, trace] = await Promise.all([
+        api.getHazard(hid),
+        api.getHazardAgentTrace(hid).catch(() => null),
+      ]);
       setHazard(data);
+      setAgentDetail(trace);
+      if (canApprove) {
+        api.listVolunteers().then(setVolunteers).catch(() => {});
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load hazard details');
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, canApprove]);
 
   useEffect(() => {
     loadHazard();
@@ -58,6 +76,41 @@ export const HazardDetailPage: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Could not confirm hazard');
     } finally {
       setConfirming(false);
+    }
+  };
+
+  const handleRerunTriage = async () => {
+    if (!hazard || !canApprove) return;
+    setTriaging(true);
+    setError(null);
+    try {
+      await api.runHazardAgentTriage(hazard.id, { force_vision: true, include_live_osm: false });
+      await loadHazard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Agent triage failed');
+    } finally {
+      setTriaging(false);
+    }
+  };
+
+  const handleAgentDecision = async (
+    recId: number,
+    payload: {
+      decision: 'APPROVE' | 'MODIFY_AND_APPROVE' | 'REJECT';
+      volunteer_id?: number;
+      severity?: SeverityLevel;
+      notes?: string;
+    }
+  ) => {
+    setBusyRecId(recId);
+    setError(null);
+    try {
+      await api.decideAgentRecommendation(recId, payload);
+      await loadHazard();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Approval decision failed');
+    } finally {
+      setBusyRecId(null);
     }
   };
 
@@ -228,6 +281,49 @@ export const HazardDetailPage: React.FC = () => {
               );
             })}
           </div>
+        </div>
+
+        {/* RouteIQ Hazard Intelligence Agent Orchestration Trace */}
+        <div className="rounded-2xl border border-sky-500/30 bg-[#111824] p-5 space-y-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Bot className="w-4 h-4 text-sky-400" />
+                RouteIQ Hazard Intelligence Agent Trace
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                {agentDetail?.latest_run
+                  ? `Run #${agentDetail.latest_run.id} (${agentDetail.latest_run.trigger_type.replace(/_/g, ' ')}) • ${agentDetail.latest_run.status.replace(/_/g, ' ')}`
+                  : 'No agent orchestration run recorded yet for this hazard.'}
+              </p>
+            </div>
+            {canApprove && (
+              <button
+                type="button"
+                onClick={handleRerunTriage}
+                disabled={triaging}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold disabled:opacity-50"
+              >
+                <RefreshCw className={`w-3.5 h-3.5 ${triaging ? 'animate-spin' : ''}`} />
+                {triaging ? 'Running Tools...' : 'Run Agent Triage'}
+              </button>
+            )}
+          </div>
+
+          {agentDetail?.pending_recommendation && (
+            <AgentRecommendationCard
+              recommendation={agentDetail.pending_recommendation}
+              volunteers={volunteers}
+              activities={[]}
+              canApprove={canApprove}
+              busy={busyRecId === agentDetail.pending_recommendation.id}
+              onDecide={handleAgentDecision}
+            />
+          )}
+
+          {agentDetail?.latest_run && (
+            <AgentPipelineTimeline activities={agentDetail.latest_run.activities} />
+          )}
         </div>
 
         {/* Explainable Risk Breakdown & Repair Evidence */}

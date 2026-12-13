@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider } from './context/AuthContext';
 import { AIDetectionPage } from './pages/AIDetectionPage';
 import { AdminDashboardPage } from './pages/AdminDashboardPage';
+import { AgentConsolePage } from './pages/AgentConsolePage';
 import { AuthPage } from './pages/AuthPage';
 import { CommuterMapPage } from './pages/CommuterMapPage';
 import { HazardDetailPage } from './pages/HazardDetailPage';
@@ -25,6 +26,7 @@ export const App: React.FC = () => {
           <Route path="/hazards/:id" element={<HazardDetailPage />} />
           <Route path="/volunteer" element={<VolunteerDashboardPage />} />
           <Route path="/ngo" element={<NGODashboardPage />} />
+          <Route path="/agent" element={<AgentConsolePage />} />
           <Route path="/admin" element={<AdminDashboardPage />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="*" element={<Navigate to="/" replace />} />

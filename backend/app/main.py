@@ -5,8 +5,8 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
 from .database import Base, SessionLocal, engine
-from .routers import accident_zones, admin, ai, auth, hazards, ngo, osm, routes
-from .seed import seed_demo_data
+from .routers import accident_zones, admin, agent, ai, auth, hazards, ngo, osm, routes
+from .seed import initialize_agent_for_demo, seed_demo_data
 
 settings = get_settings()
 
@@ -18,6 +18,7 @@ async def lifespan(_: FastAPI):
         db = SessionLocal()
         try:
             seed_demo_data(db, force=False)
+            initialize_agent_for_demo(db)
         finally:
             db.close()
     yield
@@ -61,3 +62,4 @@ app.include_router(osm.router, prefix="/api")
 app.include_router(accident_zones.router, prefix="/api")
 app.include_router(ngo.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
+app.include_router(agent.router, prefix="/api")

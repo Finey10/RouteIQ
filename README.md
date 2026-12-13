@@ -45,6 +45,7 @@ RouteIQ helps commuters identify dangerous road conditions (potholes, unmarked s
 │   │   ├── routers/             # auth, hazards, routes, ai, osm, accident_zones, ngo, admin
 │   │   └── services/            # ai_detector, risk_engine, osm_service, routing_service, workflow
 │   ├── tests/                   # Pytest unit & integration tests
+│   ├── scripts/                 # Browserless Playwright example
 │   └── requirements.txt
 ├── frontend/
 │   ├── src/
@@ -86,6 +87,17 @@ npm run dev
 ```
 Open `http://localhost:5173`.
 
+### 3. Browserless Managed Browsers (Optional)
+One browser workflow, the Browserless example, runs on a Browserless managed Chromium instead of a local browser. It uses Playwright over the Chrome DevTools Protocol and reads its token from `BROWSERLESS_TOKEN`.
+
+1. Create a token at `https://browserless.io/account/`.
+2. Add `BROWSERLESS_TOKEN=<your token>` to `backend/.env`. Do not commit this file.
+3. From `backend/`, run:
+```bash
+python scripts/browserless_example.py
+```
+
+The example prints the title of `https://example.com/` from the remote browser. The connection URL is `<BROWSERLESS_BASE_URL>/chromium/playwright?token=...`; `BROWSERLESS_BASE_URL` defaults to `wss://production-sfo.browserless.io`, and `production-lon` or `production-ams` work for Europe. Playwright's native protocol needs your local Playwright version to match the Browserless server, so keep `playwright` in `requirements.txt` current. The URL builder and `browserless_page()` live in `backend/app/services/browserless.py`, so other Playwright workflows can reuse them.
 ### Demo Mode Credentials (Pre-Seeded in Bengaluru)
 Use the 1-click Demo Switcher at `/auth` or sign in manually (password for all demo accounts: `RouteIQ@123`):
 - **Commuter:** `commuter@routeiq.demo`

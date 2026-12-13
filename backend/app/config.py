@@ -33,6 +33,10 @@ class Settings(BaseSettings):
     overpass_api_url: str = "https://overpass-api.de/api/interpreter"
     osm_user_agent: str = "RouteIQ-RoadSafetyPlatform/1.0"
 
+    # Browserless managed browsers (Playwright workflows); token comes from BROWSERLESS_TOKEN
+    browserless_token: str = ""
+    browserless_base_url: str = "wss://production-sfo.browserless.io"
+
     # Demo mode
     demo_mode: bool = True
 

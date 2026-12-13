@@ -168,6 +168,7 @@ class HazardOut(BaseModel):
     updated_at: datetime
     assignments: List[VolunteerAssignmentOut] = []
     repair_evidence: List[RepairEvidenceOut] = []
+    agent_summary: Optional["AgentHazardSummaryOut"] = None
 
     model_config = {"from_attributes": True}
 
@@ -295,3 +296,143 @@ class NGOAnalyticsOut(BaseModel):
     reports_by_severity: List[Dict[str, Any]]
     reports_by_area: List[Dict[str, Any]]
     reports_by_status: List[Dict[str, Any]]
+
+
+class AgentActivityLogOut(BaseModel):
+    id: int
+    run_id: int
+    hazard_id: Optional[int]
+    step_order: int
+    stage: str
+    stage_label: str
+    step_status: str
+    tool_name: Optional[str] = None
+    tool_input: Optional[Dict[str, Any]] = None
+    tool_output: Optional[Dict[str, Any]] = None
+    decision_reason: str
+    duration_ms: float
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AgentRecommendationOut(BaseModel):
+    id: int
+    run_id: int
+    hazard_id: int
+    hazard_location: Optional[str] = None
+    hazard_area: Optional[str] = None
+    hazard_type: Optional[HazardCategory] = None
+    hazard_severity: Optional[SeverityLevel] = None
+    hazard_repair_status: Optional[RepairStatus] = None
+    hazard_risk_score: Optional[float] = None
+    recommendation_type: str
+    title: str
+    rationale: str
+    confidence: float
+    priority: str
+    recommended_volunteer_id: Optional[int] = None
+    recommended_volunteer_name: Optional[str] = None
+    recommended_ngo_id: Optional[int] = None
+    recommended_ngo_name: Optional[str] = None
+    duplicate_of_hazard_id: Optional[int] = None
+    suggested_severity: Optional[str] = None
+    suggested_repair_status: Optional[str] = None
+    prepared_payload: Optional[Dict[str, Any]] = None
+    rules_applied: Optional[List[Dict[str, Any]]] = None
+    requires_human_approval: bool
+    status: str
+    decided_by: Optional[int] = None
+    decided_by_name: Optional[str] = None
+    decision_notes: str = ""
+    decided_at: Optional[datetime] = None
+    is_overdue_flag: bool = False
+    sla_hours: Optional[int] = None
+    age_hours: Optional[float] = None
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class AgentRunOut(BaseModel):
+    id: int
+    hazard_id: Optional[int]
+    trigger_type: str
+    status: str
+    final_action_recommended: Optional[str] = None
+    decision_summary: str
+    rules_triggered: Optional[List[Dict[str, Any]]] = None
+    context_snapshot: Optional[Dict[str, Any]] = None
+    started_at: datetime
+    completed_at: Optional[datetime] = None
+    activities: List[AgentActivityLogOut] = []
+    recommendations: List[AgentRecommendationOut] = []
+
+    model_config = {"from_attributes": True}
+
+
+class AgentHazardSummaryOut(BaseModel):
+    latest_run_id: int
+    run_status: str
+    final_action_recommended: Optional[str] = None
+    decision_summary: str
+    pending_recommendation_id: Optional[int] = None
+    pending_recommendation_type: Optional[str] = None
+    recommended_volunteer_name: Optional[str] = None
+    is_overdue_flag: bool = False
+    stages: List[AgentActivityLogOut] = []
+
+
+class AgentHazardDetailOut(BaseModel):
+    hazard_id: int
+    latest_run: Optional[AgentRunOut] = None
+    runs: List[AgentRunOut] = []
+    pending_recommendation: Optional[AgentRecommendationOut] = None
+    recommendation_history: List[AgentRecommendationOut] = []
+
+
+class AgentDecisionRequest(BaseModel):
+    decision: str = Field(..., pattern="^(APPROVE|MODIFY_AND_APPROVE|REJECT)$")
+    volunteer_id: Optional[int] = None
+    severity: Optional[SeverityLevel] = None
+    notes: str = Field(default="", max_length=1000)
+
+
+class AgentTriageRequest(BaseModel):
+    force_vision: bool = False
+    include_live_osm: bool = False
+
+
+class AgentToolDefinitionOut(BaseModel):
+    name: str
+    description: str
+    input_schema: Dict[str, Any]
+
+
+class OverdueHazardOut(BaseModel):
+    hazard_id: int
+    location_name: str
+    area_name: str
+    hazard_type: HazardCategory
+    severity: SeverityLevel
+    repair_status: RepairStatus
+    age_hours: float
+    sla_hours: int
+    hours_overdue: float
+    overdue_category: str
+    recommendation_id: Optional[int] = None
+
+
+class AgentOverviewOut(BaseModel):
+    total_runs: int
+    total_tool_calls: int
+    pending_approvals_count: int
+    overdue_count: int
+    duplicate_alerts_count: int
+    approved_actions_count: int
+    rejected_actions_count: int
+    pending_recommendations: List[AgentRecommendationOut]
+    overdue_hazards: List[OverdueHazardOut]
+    recent_runs: List[AgentRunOut]
+    recent_activities: List[AgentActivityLogOut]
+    registered_tools: List[AgentToolDefinitionOut]

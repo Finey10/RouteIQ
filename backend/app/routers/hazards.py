@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session, joinedload
 from ..config import get_settings
 from ..database import get_db
 from ..models import (
+    AgentTriggerType,
     AssignmentStatus,
     DataSourceType,
     HazardCategory,
@@ -23,6 +24,7 @@ from ..models import (
     VolunteerAssignment,
 )
 from ..schemas import (
+    AgentHazardSummaryOut,
     AssignVolunteerRequest,
     HazardCreate,
     HazardOut,
@@ -35,12 +37,14 @@ from ..schemas import (
     VolunteerAssignmentOut,
 )
 from ..security import get_current_user, require_roles
+from ..services.hazard_agent import hazard_agent
 from ..services.risk_engine import score_hazard_model
 from ..services.workflow import (
     get_allowed_next_statuses,
     sync_verification_from_repair,
     validate_status_transition,
 )
+from .agent import build_hazard_agent_summaries_map, build_hazard_agent_summary
 
 router = APIRouter(prefix="/hazards", tags=["Hazards & Workflow"])
 settings = get_settings()
@@ -53,7 +57,10 @@ ALLOWED_IMAGE_TYPES = {
 }
 
 
-def _serialize_hazard(hazard: HazardReport) -> HazardOut:
+def _serialize_hazard(
+    hazard: HazardReport,
+    agent_summary: Optional[AgentHazardSummaryOut] = None,
+) -> HazardOut:
     risk_data = score_hazard_model(hazard)
     assignments = [
         VolunteerAssignmentOut(
@@ -99,6 +106,7 @@ def _serialize_hazard(hazard: HazardReport) -> HazardOut:
         updated_at=hazard.updated_at,
         assignments=assignments,
         repair_evidence=evidence,
+        agent_summary=agent_summary,
     )
 
 
@@ -129,7 +137,8 @@ def list_hazards(
         )
 
     hazards = query.order_by(HazardReport.created_at.desc()).all()
-    return [_serialize_hazard(h) for h in hazards]
+    summaries = build_hazard_agent_summaries_map(db, [h.id for h in hazards])
+    return [_serialize_hazard(h, agent_summary=summaries.get(h.id)) for h in hazards]
 
 
 @router.get("/segments", response_model=List[RoadSegmentOut])
@@ -151,7 +160,7 @@ def get_hazard(hazard_id: int, db: Session = Depends(get_db)):
     )
     if not hazard:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hazard report not found.")
-    return _serialize_hazard(hazard)
+    return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
 
 
 @router.get("/{hazard_id}/allowed-transitions")
@@ -202,17 +211,6 @@ def create_hazard(
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
-    initial_verification = (
-        VerificationStatus.AI_ANALYSED
-        if payload.confidence_score is not None
-        else VerificationStatus.PENDING_VERIFICATION
-    )
-    initial_repair = (
-        RepairStatus.PENDING_VERIFICATION
-        if payload.confidence_score is not None
-        else RepairStatus.PENDING_VERIFICATION
-    )
-
     hazard = HazardReport(
         reporter_id=current_user.id,
         hazard_type=payload.hazard_type,
@@ -226,8 +224,8 @@ def create_hazard(
         confidence_score=payload.confidence_score,
         ai_is_simulated=payload.ai_is_simulated,
         ai_detections=payload.ai_detections,
-        verification_status=initial_verification,
-        repair_status=initial_repair,
+        verification_status=VerificationStatus.NEW_REPORT,
+        repair_status=RepairStatus.NEW_REPORT,
         image_url=payload.image_url,
         data_source=DataSourceType.USER_REPORT,
         is_demo=False,
@@ -236,11 +234,14 @@ def create_hazard(
     )
     db.add(hazard)
     db.flush()
-    risk = score_hazard_model(hazard)
-    hazard.risk_score = risk["score"]
+    hazard.risk_score = score_hazard_model(hazard)["score"]
+
+    # Run RouteIQ Hazard Intelligence Agent intake triage (prepares recommendation, awaits human approval)
+    hazard_agent.triage_hazard(db=db, hazard=hazard, trigger_type=AgentTriggerType.NEW_REPORT_INTAKE)
+
     db.commit()
     db.refresh(hazard)
-    return _serialize_hazard(hazard)
+    return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
 
 
 @router.post("/{hazard_id}/confirm", response_model=HazardOut)
@@ -300,9 +301,15 @@ def verify_hazard(
     if payload.notes:
         hazard.notes = f"{hazard.notes}\n[Review by {current_user.name}]: {payload.notes.strip()}".strip()
     hazard.risk_score = score_hazard_model(hazard)["score"]
+    hazard_agent.reconcile_direct_human_action(
+        db=db,
+        hazard=hazard,
+        actor=current_user,
+        action_description=f"Verification action {payload.action} -> {target.value}",
+    )
     db.commit()
     db.refresh(hazard)
-    return _serialize_hazard(hazard)
+    return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
 
 
 @router.post("/{hazard_id}/transition", response_model=HazardOut)
@@ -353,9 +360,15 @@ def transition_hazard_status(
             assign.completed_at = datetime.now(timezone.utc)
 
     hazard.risk_score = score_hazard_model(hazard)["score"]
+    hazard_agent.reconcile_direct_human_action(
+        db=db,
+        hazard=hazard,
+        actor=current_user,
+        action_description=f"Transitioned repair status to {payload.target_status.value}",
+    )
     db.commit()
     db.refresh(hazard)
-    return _serialize_hazard(hazard)
+    return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
 
 
 @router.post("/{hazard_id}/assign", response_model=HazardOut)
@@ -399,9 +412,15 @@ def assign_volunteer(
     hazard.repair_status = RepairStatus.INSPECTION_ASSIGNED
     hazard.verification_status = VerificationStatus.VERIFIED
     hazard.risk_score = score_hazard_model(hazard)["score"]
+    hazard_agent.reconcile_direct_human_action(
+        db=db,
+        hazard=hazard,
+        actor=current_user,
+        action_description=f"Assigned volunteer {volunteer.name} ({RepairStatus.INSPECTION_ASSIGNED.value})",
+    )
     db.commit()
     db.refresh(hazard)
-    return _serialize_hazard(hazard)
+    return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
 
 
 @router.post("/{hazard_id}/evidence", response_model=HazardOut)
@@ -458,9 +477,19 @@ def submit_repair_evidence(
         assign.completed_at = datetime.now(timezone.utc)
 
     hazard.risk_score = score_hazard_model(hazard)["score"]
+    if target == RepairStatus.RESOLVED:
+        hazard_agent.reconcile_direct_human_action(
+            db=db,
+            hazard=hazard,
+            actor=current_user,
+            action_description="Submitted repair evidence and marked hazard RESOLVED",
+        )
+    else:
+        db.flush()
+        hazard_agent.review_repair_evidence(db=db, hazard=hazard)
     db.commit()
     db.refresh(hazard)
-    return _serialize_hazard(hazard)
+    return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
 
 
 @router.delete("/{hazard_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   AlertTriangle,
+  Bot,
   Camera,
   LogIn,
   LogOut,
@@ -41,6 +42,12 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
       label: 'NGO Ops',
       icon: Users,
       show: !user || ['NGO_COORDINATOR', 'ADMIN'].includes(user.role),
+    },
+    {
+      to: '/agent',
+      label: 'Agent AI',
+      icon: Bot,
+      show: !user || ['VOLUNTEER', 'NGO_COORDINATOR', 'ADMIN'].includes(user.role),
     },
     {
       to: '/admin',

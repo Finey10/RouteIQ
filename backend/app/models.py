@@ -234,3 +234,141 @@ class RoadSegment(Base):
     exposure_level = Column(String(40), default="ARTERIAL", nullable=False)
     is_demo = Column(Boolean, default=False, nullable=False)
     updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class AgentTriggerType(str, enum.Enum):
+    NEW_REPORT_INTAKE = "NEW_REPORT_INTAKE"
+    MANUAL_TRIAGE = "MANUAL_TRIAGE"
+    REPAIR_EVIDENCE_REVIEW = "REPAIR_EVIDENCE_REVIEW"
+    OVERDUE_MONITOR_SWEEP = "OVERDUE_MONITOR_SWEEP"
+
+
+class AgentRunStatus(str, enum.Enum):
+    RUNNING = "RUNNING"
+    AWAITING_HUMAN_APPROVAL = "AWAITING_HUMAN_APPROVAL"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+
+
+class AgentStage(str, enum.Enum):
+    REPORT_RECEIVED = "REPORT_RECEIVED"
+    IMAGE_ANALYSED = "IMAGE_ANALYSED"
+    DUPLICATE_CHECK_COMPLETED = "DUPLICATE_CHECK_COMPLETED"
+    SEVERITY_EVALUATED = "SEVERITY_EVALUATED"
+    VOLUNTEER_RECOMMENDATION_GENERATED = "VOLUNTEER_RECOMMENDATION_GENERATED"
+    HUMAN_VERIFICATION_PENDING = "HUMAN_VERIFICATION_PENDING"
+    OVERDUE_CHECK_COMPLETED = "OVERDUE_CHECK_COMPLETED"
+    REPAIR_EVIDENCE_EVALUATED = "REPAIR_EVIDENCE_EVALUATED"
+    HUMAN_DECISION_RECORDED = "HUMAN_DECISION_RECORDED"
+
+
+class AgentStepStatus(str, enum.Enum):
+    COMPLETED = "COMPLETED"
+    SKIPPED = "SKIPPED"
+    FLAGGED = "FLAGGED"
+    PENDING_HUMAN = "PENDING_HUMAN"
+    FAILED = "FAILED"
+
+
+class AgentRecommendationType(str, enum.Enum):
+    APPROVE_AND_ASSIGN_VOLUNTEER = "APPROVE_AND_ASSIGN_VOLUNTEER"
+    VERIFY_HAZARD = "VERIFY_HAZARD"
+    REQUEST_FIELD_VERIFICATION = "REQUEST_FIELD_VERIFICATION"
+    MARK_DUPLICATE = "MARK_DUPLICATE"
+    APPROVE_RESOLUTION = "APPROVE_RESOLUTION"
+    ESCALATE_OVERDUE = "ESCALATE_OVERDUE"
+
+
+class AgentRecommendationStatus(str, enum.Enum):
+    PENDING_APPROVAL = "PENDING_APPROVAL"
+    APPROVED = "APPROVED"
+    MODIFIED_APPROVED = "MODIFIED_APPROVED"
+    REJECTED = "REJECTED"
+    SUPERSEDED = "SUPERSEDED"
+
+
+class AgentRun(Base):
+    __tablename__ = "agent_runs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="CASCADE"), nullable=True, index=True)
+    trigger_type = Column(String(50), nullable=False, index=True)
+    status = Column(String(40), default=AgentRunStatus.RUNNING.value, nullable=False, index=True)
+    final_action_recommended = Column(String(60), nullable=True)
+    decision_summary = Column(Text, default="", nullable=False)
+    rules_triggered = Column(JSON, nullable=True)
+    context_snapshot = Column(JSON, nullable=True)
+    started_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    hazard = relationship("HazardReport", back_populates="agent_runs")
+    activities = relationship(
+        "AgentActivityLog",
+        back_populates="run",
+        order_by="AgentActivityLog.step_order.asc()",
+        cascade="all, delete-orphan",
+    )
+    recommendations = relationship(
+        "AgentRecommendation",
+        back_populates="run",
+        cascade="all, delete-orphan",
+    )
+
+
+class AgentActivityLog(Base):
+    __tablename__ = "agent_activity_logs"
+
+    id = Column(Integer, primary_key=True, index=True)
+    run_id = Column(Integer, ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="CASCADE"), nullable=True, index=True)
+    step_order = Column(Integer, default=1, nullable=False)
+    stage = Column(String(60), nullable=False, index=True)
+    stage_label = Column(String(120), nullable=False)
+    step_status = Column(String(30), nullable=False, index=True)
+    tool_name = Column(String(80), nullable=True, index=True)
+    tool_input = Column(JSON, nullable=True)
+    tool_output = Column(JSON, nullable=True)
+    decision_reason = Column(Text, nullable=False)
+    duration_ms = Column(Float, default=0.0, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    run = relationship("AgentRun", back_populates="activities")
+
+
+class AgentRecommendation(Base):
+    __tablename__ = "agent_recommendations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    run_id = Column(Integer, ForeignKey("agent_runs.id", ondelete="CASCADE"), nullable=False, index=True)
+    hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    recommendation_type = Column(String(60), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    rationale = Column(Text, nullable=False)
+    confidence = Column(Float, default=0.5, nullable=False)
+    priority = Column(String(20), default="MEDIUM", nullable=False, index=True)
+
+    recommended_volunteer_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    recommended_ngo_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    duplicate_of_hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="SET NULL"), nullable=True)
+    suggested_severity = Column(String(20), nullable=True)
+    suggested_repair_status = Column(String(40), nullable=True)
+
+    prepared_payload = Column(JSON, nullable=True)
+    rules_applied = Column(JSON, nullable=True)
+    requires_human_approval = Column(Boolean, default=True, nullable=False)
+    status = Column(String(30), default=AgentRecommendationStatus.PENDING_APPROVAL.value, nullable=False, index=True)
+
+    decided_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    decision_notes = Column(Text, default="", nullable=False)
+    decided_at = Column(DateTime(timezone=True), nullable=True)
+
+    is_overdue_flag = Column(Boolean, default=False, nullable=False, index=True)
+    sla_hours = Column(Integer, nullable=True)
+    age_hours = Column(Float, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    run = relationship("AgentRun", back_populates="recommendations")
+    hazard = relationship("HazardReport", back_populates="agent_recommendations", foreign_keys=[hazard_id])
+    recommended_volunteer = relationship("User", foreign_keys=[recommended_volunteer_id])
+    recommended_ngo = relationship("User", foreign_keys=[recommended_ngo_id])
+    decider = relationship("User", foreign_keys=[decided_by])

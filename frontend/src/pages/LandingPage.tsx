@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
   ArrowRight,
+  Bot,
   Camera,
   Map as MapIcon,
   ShieldCheck,
@@ -29,8 +30,8 @@ export const LandingPage: React.FC = () => {
 
             <p className="text-base sm:text-lg text-slate-300 leading-relaxed max-w-2xl">
               RouteIQ combines OpenStreetMap routing, explainable road-condition risk scoring,
-              computer vision hazard detection, hands-free voice warnings, and an NGO repair
-              coordination workflow in one unified platform.
+              computer vision hazard detection, an autonomous Hazard Intelligence Agent with
+              human-in-the-loop approvals, and an NGO repair workflow in one unified platform.
             </p>
 
             <div className="flex flex-wrap gap-3 pt-2">
@@ -48,6 +49,13 @@ export const LandingPage: React.FC = () => {
               >
                 <Users className="w-4 h-4 text-orange-400" />
                 NGO &amp; Volunteer Mode
+              </Link>
+              <Link
+                to="/agent"
+                className="inline-flex items-center gap-2 px-5 py-3 rounded-xl bg-[#131922] hover:bg-slate-800 border border-sky-500/40 text-sky-200 font-semibold text-sm transition-colors"
+              >
+                <Bot className="w-4 h-4 text-sky-400" />
+                Hazard Intelligence Agent
               </Link>
               <Link
                 to="/auth"

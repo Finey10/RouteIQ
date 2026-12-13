@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from .models import (
     AccidentZone,
+    AgentRun,
+    AgentTriggerType,
     AssignmentStatus,
     DataSourceType,
     HazardCategory,
@@ -25,6 +27,7 @@ from .models import (
     VolunteerAssignment,
 )
 from .security import hash_password
+from .services.hazard_agent import hazard_agent
 from .services.risk_engine import score_hazard_model, score_road_segment
 
 
@@ -171,7 +174,7 @@ def seed_demo_data(db: Session, force: bool = False) -> dict:
             "repair": RepairStatus.PENDING_VERIFICATION,
             "report_count": 1,
             "exposure": 1.1,
-            "age_hours": 18,
+            "age_hours": 54,
             "conf": 0.62,
         },
         {
@@ -409,10 +412,63 @@ def seed_demo_data(db: Session, force: bool = False) -> dict:
     db.add_all(zones)
 
     db.commit()
+    agent_stats = initialize_agent_for_demo(db, now=now)
     return {
         "seeded": True,
         "users": len(demo_users_spec),
         "hazards": len(created_hazards),
         "road_segments": 3,
         "accident_zones": len(zones),
+        "agent": agent_stats,
+    }
+
+
+def initialize_agent_for_demo(db: Session, now: datetime | None = None) -> dict:
+    """
+    Execute real Hazard Intelligence Agent triage and SLA monitoring on seeded demo
+    records if no agent runs exist yet, ensuring genuine tool logs and recommendations.
+    """
+    if db.query(AgentRun).count() > 0:
+        return {"initialized": False, "reason": "Agent runs already recorded"}
+
+    hazards = db.query(HazardReport).order_by(HazardReport.id.asc()).all()
+    if not hazards:
+        return {"initialized": False, "reason": "No hazards present"}
+
+    current = now or datetime.now(timezone.utc)
+    triaged = 0
+    evidence_reviewed = 0
+
+    for h in hazards:
+        if h.repair_status in {
+            RepairStatus.NEW_REPORT,
+            RepairStatus.AI_ANALYSED,
+            RepairStatus.PENDING_VERIFICATION,
+        }:
+            hazard_agent.triage_hazard(
+                db=db,
+                hazard=h,
+                trigger_type=AgentTriggerType.MANUAL_TRIAGE,
+                now=current,
+            )
+            triaged += 1
+        elif h.repair_status == RepairStatus.VERIFIED and not h.assignments:
+            hazard_agent.triage_hazard(
+                db=db,
+                hazard=h,
+                trigger_type=AgentTriggerType.MANUAL_TRIAGE,
+                now=current,
+            )
+            triaged += 1
+        elif h.repair_status == RepairStatus.REPAIR_EVIDENCE_SUBMITTED:
+            hazard_agent.review_repair_evidence(db=db, hazard=h)
+            evidence_reviewed += 1
+
+    db.commit()
+    monitor_res = hazard_agent.run_overdue_monitor_sweep(db=db, now=current)
+    return {
+        "initialized": True,
+        "triaged": triaged,
+        "evidence_reviewed": evidence_reviewed,
+        "overdue_flagged": monitor_res["overdue_count"],
     }

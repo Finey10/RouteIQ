@@ -109,6 +109,20 @@ export const HazardCard: React.FC<HazardCardProps> = ({
         </div>
       </div>
 
+      {!compact && hazard.agent_summary && (
+        <div className="flex items-center justify-between gap-2 text-[11px] px-2.5 py-1.5 rounded-lg bg-[#0d1117] border border-sky-500/25 text-sky-300">
+          <span className="truncate">
+            Agent:{' '}
+            {hazard.agent_summary.pending_recommendation_type
+              ? formatStatusLabel(hazard.agent_summary.pending_recommendation_type)
+              : formatStatusLabel(hazard.agent_summary.run_status)}
+          </span>
+          {hazard.agent_summary.is_overdue_flag && (
+            <span className="text-[10px] font-bold text-red-400 shrink-0">OVERDUE</span>
+          )}
+        </div>
+      )}
+
       <div className="flex items-center justify-between gap-2 pt-1">
         {onConfirm ? (
           <button

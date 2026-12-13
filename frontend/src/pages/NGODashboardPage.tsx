@@ -12,12 +12,22 @@ import {
   XAxis,
   YAxis,
 } from 'recharts';
-import { Check, Copy, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
+import { Activity, Bot, Check, Copy, ShieldCheck, UserPlus, Users, X } from 'lucide-react';
 import { api } from '../api/client';
+import { AgentPipelineTimeline } from '../components/AgentPipelineTimeline';
+import { AgentRecommendationCard } from '../components/AgentRecommendationCard';
 import { Layout } from '../components/Layout';
 import { RouteMap } from '../components/RouteMap';
 import { useAuth } from '../context/AuthContext';
-import type { HazardReport, NGOAnalytics, RepairStatus, User } from '../types';
+import type {
+  AgentActivityLog,
+  AgentOverview,
+  HazardReport,
+  NGOAnalytics,
+  RepairStatus,
+  SeverityLevel,
+  User,
+} from '../types';
 import { CATEGORY_LABELS, formatStatusLabel } from '../utils/hazardStyles';
 
 const CHART_COLORS = ['#38bdf8', '#f97316', '#ef4444', '#eab308', '#22c55e', '#a855f7'];
@@ -27,24 +37,30 @@ export const NGODashboardPage: React.FC = () => {
   const [analytics, setAnalytics] = useState<NGOAnalytics | null>(null);
   const [hazards, setHazards] = useState<HazardReport[]>([]);
   const [volunteers, setVolunteers] = useState<User[]>([]);
+  const [agentOverview, setAgentOverview] = useState<AgentOverview | null>(null);
   const [selectedVol, setSelectedVol] = useState<Record<number, number>>({});
   const [assignNote, setAssignNote] = useState<Record<number, string>>({});
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<number | null>(null);
+  const [busyRecId, setBusyRecId] = useState<number | null>(null);
+  const [monitoring, setMonitoring] = useState(false);
+  const [monitorMsg, setMonitorMsg] = useState<string | null>(null);
 
   const authorized = user && ['NGO_COORDINATOR', 'ADMIN'].includes(user.role);
 
   const loadAll = useCallback(async () => {
     if (!authorized) return;
     try {
-      const [an, haz, vols] = await Promise.all([
+      const [an, haz, vols, agentOv] = await Promise.all([
         api.getNGOAnalytics(),
         api.listHazards({ include_resolved: true }),
         api.listVolunteers(),
+        api.getAgentOverview(),
       ]);
       setAnalytics(an);
       setHazards(haz);
       setVolunteers(vols);
+      setAgentOverview(agentOv);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load NGO dashboard');
     }
@@ -102,6 +118,44 @@ export const NGODashboardPage: React.FC = () => {
     }
   };
 
+  const handleRunOverdueSweep = async () => {
+    setMonitoring(true);
+    setError(null);
+    setMonitorMsg(null);
+    try {
+      const res = await api.runAgentOverdueMonitor();
+      setMonitorMsg(
+        `Agent SLA monitor scanned ${res.scanned_count} active report(s) and flagged ${res.overdue_count} overdue case(s).`
+      );
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Overdue monitoring sweep failed');
+    } finally {
+      setMonitoring(false);
+    }
+  };
+
+  const handleAgentDecision = async (
+    recId: number,
+    payload: {
+      decision: 'APPROVE' | 'MODIFY_AND_APPROVE' | 'REJECT';
+      volunteer_id?: number;
+      severity?: SeverityLevel;
+      notes?: string;
+    }
+  ) => {
+    setBusyRecId(recId);
+    setError(null);
+    try {
+      await api.decideAgentRecommendation(recId, payload);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Agent approval action failed');
+    } finally {
+      setBusyRecId(null);
+    }
+  };
+
   if (!authorized) {
     return (
       <Layout>
@@ -136,11 +190,35 @@ export const NGODashboardPage: React.FC = () => {
               Verify reports, dispatch volunteer crews, monitor hotspots, and close repair loops.
             </p>
           </div>
+          <div className="flex flex-wrap items-center gap-2.5">
+            <button
+              type="button"
+              onClick={handleRunOverdueSweep}
+              disabled={monitoring}
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-sky-500/35 bg-sky-500/15 hover:bg-sky-500/25 text-xs font-semibold text-sky-200 disabled:opacity-50"
+            >
+              <Activity className="w-3.5 h-3.5" />
+              {monitoring ? 'Monitoring...' : 'Run Overdue SLA Check'}
+            </button>
+            <Link
+              to="/agent"
+              className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-sky-600 hover:bg-sky-500 text-xs font-semibold text-white"
+            >
+              <Bot className="w-3.5 h-3.5" />
+              Full Agent Console
+            </Link>
+          </div>
         </div>
 
         {error && (
           <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300">
             {error}
+          </div>
+        )}
+
+        {monitorMsg && (
+          <div className="p-3 rounded-xl bg-sky-500/15 border border-sky-500/30 text-xs text-sky-200">
+            {monitorMsg}
           </div>
         )}
 
@@ -247,6 +325,57 @@ export const NGODashboardPage: React.FC = () => {
           </div>
         )}
 
+        {/* RouteIQ Hazard Intelligence Agent — Human-in-the-Loop Queue */}
+        {agentOverview && (
+          <div className="rounded-2xl border border-sky-500/30 bg-[#111824] p-5 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="text-base font-bold text-white flex items-center gap-2">
+                  <Bot className="w-5 h-5 text-sky-400" />
+                  Hazard Intelligence Agent — Prepared Recommendations
+                </h2>
+                <p className="text-xs text-slate-400 mt-0.5">
+                  {agentOverview.total_runs} orchestration run(s) • {agentOverview.total_tool_calls} tool call(s) •{' '}
+                  {agentOverview.pending_approvals_count} pending human approval •{' '}
+                  <span className={agentOverview.overdue_count > 0 ? 'text-red-400 font-semibold' : ''}>
+                    {agentOverview.overdue_count} overdue SLA flag(s)
+                  </span>
+                </p>
+              </div>
+              <Link to="/agent" className="text-xs font-semibold text-sky-400 hover:underline">
+                View Full Activity Log &amp; Tools →
+              </Link>
+            </div>
+
+            {agentOverview.pending_recommendations.length === 0 ? (
+              <div className="rounded-xl border border-slate-800 bg-[#0d1117] p-4 text-xs text-slate-400">
+                No agent recommendations awaiting approval right now.
+              </div>
+            ) : (
+              <div className="space-y-4">
+                {agentOverview.pending_recommendations.map((rec) => {
+                  const matchingRun = agentOverview.recent_runs.find((r) => r.id === rec.run_id);
+                  const acts: AgentActivityLog[] =
+                    matchingRun?.activities ||
+                    hazards.find((h) => h.id === rec.hazard_id)?.agent_summary?.stages ||
+                    [];
+                  return (
+                    <AgentRecommendationCard
+                      key={rec.id}
+                      recommendation={rec}
+                      volunteers={volunteers}
+                      activities={acts}
+                      canApprove={Boolean(authorized)}
+                      busy={busyRecId === rec.id}
+                      onDecide={handleAgentDecision}
+                    />
+                  );
+                })}
+              </div>
+            )}
+          </div>
+        )}
+
         {/* Verification & Dispatch Table */}
         <div className="rounded-2xl border border-slate-800 bg-[#131922] overflow-hidden">
           <div className="px-5 py-4 border-b border-slate-800 flex items-center justify-between">
@@ -291,7 +420,18 @@ export const NGODashboardPage: React.FC = () => {
                     <p className="text-xs text-slate-400 line-clamp-1">{h.description}</p>
                     <div className="text-[11px] text-slate-500">
                       Area: {h.area_name} • Severity: {h.severity} • Reports: {h.report_count}
+                      {h.agent_summary?.recommended_volunteer_name && (
+                        <> • Agent pick: <span className="text-sky-300">{h.agent_summary.recommended_volunteer_name}</span></>
+                      )}
+                      {h.agent_summary?.is_overdue_flag && (
+                        <> • <span className="text-red-400 font-semibold">OVERDUE SLA</span></>
+                      )}
                     </div>
+                    {h.agent_summary && h.agent_summary.stages.length > 0 && (
+                      <div className="pt-1.5">
+                        <AgentPipelineTimeline activities={h.agent_summary.stages} compact />
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-2 shrink-0">
