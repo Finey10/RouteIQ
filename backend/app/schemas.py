@@ -84,6 +84,20 @@ class AIDetectionResponse(BaseModel):
     image_height: int
     processing_ms: float
     opencv_metrics: Dict[str, Any]
+    exif_audit: Optional[Dict[str, Any]] = None
+
+
+class WebhookReportIn(BaseModel):
+    channel: str = Field(default="TELEGRAM", pattern="^(TELEGRAM|WHATSAPP|DASHCAM)$")
+    sender_handle: str = Field(default="field_bot", max_length=120)
+    hazard_type: HazardCategory = HazardCategory.POTHOLE
+    latitude: float = Field(..., ge=-90.0, le=90.0)
+    longitude: float = Field(..., ge=-180.0, le=180.0)
+    location_name: str = Field(default="", max_length=255)
+    area_name: str = Field(default="Bengaluru", max_length=120)
+    message_text: str = Field(default="", max_length=1500)
+    severity: SeverityLevel = SeverityLevel.MEDIUM
+    image_url: Optional[str] = None
 
 
 class HazardCreate(BaseModel):

@@ -17,6 +17,7 @@ import {
   SEVERITY_COLORS,
   createHazardDivIcon,
   formatStatusLabel,
+  simulatedRiderIcon,
   userLocationIcon,
 } from '../utils/hazardStyles';
 
@@ -28,6 +29,7 @@ interface RouteMapProps {
   selectedRouteIndex?: number;
   onSelectRoute?: (index: number) => void;
   userPosition?: [number, number] | null;
+  simulatedRiderPosition?: [number, number] | null;
   onLocateMe?: () => void;
   pickMode?: boolean;
   pickedPoint?: [number, number] | null;
@@ -72,6 +74,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   selectedRouteIndex = 0,
   onSelectRoute,
   userPosition,
+  simulatedRiderPosition,
   onLocateMe,
   pickMode = false,
   pickedPoint,
@@ -262,6 +265,13 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         {userPosition && (
           <Marker position={userPosition} icon={userLocationIcon}>
             <Popup>Your current location</Popup>
+          </Marker>
+        )}
+
+        {/* Simulated Ride Marker */}
+        {simulatedRiderPosition && (
+          <Marker position={simulatedRiderPosition} icon={simulatedRiderIcon}>
+            <Popup>Simulated Rider Position</Popup>
           </Marker>
         )}
 

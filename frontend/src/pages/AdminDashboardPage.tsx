@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Database, Globe, Plus, Server, ShieldCheck } from 'lucide-react';
+import { Database, Globe, Plus, Radio, Server, ShieldCheck } from 'lucide-react';
 import { api } from '../api/client';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
@@ -19,6 +19,8 @@ export const AdminDashboardPage: React.FC = () => {
   } | null>(null);
   const [osmStatus, setOsmStatus] = useState<string | null>(null);
   const [osmLoading, setOsmLoading] = useState(false);
+  const [webhookStatus, setWebhookStatus] = useState<string | null>(null);
+  const [webhookLoading, setWebhookLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [zoneName, setZoneName] = useState('');
@@ -69,6 +71,33 @@ export const AdminDashboardPage: React.FC = () => {
       setOsmStatus(err instanceof Error ? err.message : 'OSM ingestion failed');
     } finally {
       setOsmLoading(false);
+    }
+  };
+
+  const handleTestWebhook = async (channel: 'TELEGRAM' | 'WHATSAPP' | 'DASHCAM') => {
+    setWebhookLoading(true);
+    setWebhookStatus(null);
+    setError(null);
+    try {
+      const res = await api.testWebhookReport({
+        channel,
+        sender_handle: channel === 'DASHCAM' ? 'dashcam_blr_09' : '@blr_commuter_bot',
+        hazard_type: channel === 'DASHCAM' ? 'DAMAGED_ROAD' : 'POTHOLE',
+        latitude: 12.9612,
+        longitude: 77.6387,
+        location_name: `${channel} Report — Domlur Inner Ring`,
+        area_name: 'Domlur',
+        message_text: `Automated ${channel} hazard alert forwarded to Aegis Agent pipeline.`,
+        severity: 'HIGH',
+      });
+      setWebhookStatus(
+        `${res.channel} ingested Hazard #${res.hazard_id} (Risk ${res.risk_score}/100) → Agent Run #${res.agent_run_id}: ${res.agent_recommendation}`
+      );
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Webhook test failed');
+    } finally {
+      setWebhookLoading(false);
     }
   };
 
@@ -187,6 +216,41 @@ export const AdminDashboardPage: React.FC = () => {
               </div>
             )}
           </div>
+        </div>
+
+        {/* Multi-Channel Bot / Dashcam Webhook Simulator */}
+        <div className="rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                <Radio className="w-4 h-4 text-sky-400" />
+                Telegram / WhatsApp / Dashcam Webhook Intake
+              </h2>
+              <p className="text-xs text-slate-400 mt-0.5">
+                Simulate an external bot or fleet dashcam posting to{' '}
+                <code className="text-slate-200">POST /api/integrations/webhook/report</code>{' '}
+                (runs OSRM road-snap + Aegis Hazard Intelligence Agent).
+              </p>
+            </div>
+            <div className="flex flex-wrap gap-2">
+              {(['TELEGRAM', 'WHATSAPP', 'DASHCAM'] as const).map((ch) => (
+                <button
+                  key={ch}
+                  type="button"
+                  disabled={webhookLoading}
+                  onClick={() => handleTestWebhook(ch)}
+                  className="px-3 py-1.5 rounded-lg bg-sky-600/20 hover:bg-sky-600/35 border border-sky-500/40 text-sky-300 text-xs font-semibold disabled:opacity-50"
+                >
+                  Simulate {ch}
+                </button>
+              ))}
+            </div>
+          </div>
+          {webhookStatus && (
+            <div className="p-2.5 rounded-lg bg-[#0d1117] border border-emerald-500/30 text-xs text-emerald-300">
+              {webhookStatus}
+            </div>
+          )}
         </div>
 
         {/* User Role Management */}

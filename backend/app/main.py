@@ -7,7 +7,7 @@ from fastapi.staticfiles import StaticFiles
 
 from .config import get_settings
 from .database import Base, SessionLocal, engine
-from .routers import accident_zones, admin, agent, ai, auth, hazards, ngo, osm, routes
+from .routers import accident_zones, admin, agent, ai, auth, hazards, integrations, ngo, osm, routes
 from .seed import initialize_agent_for_demo, seed_demo_data
 
 settings = get_settings()
@@ -66,6 +66,7 @@ app.include_router(accident_zones.router, prefix="/api")
 app.include_router(ngo.router, prefix="/api")
 app.include_router(admin.router, prefix="/api")
 app.include_router(agent.router, prefix="/api")
+app.include_router(integrations.router, prefix="/api")
 
 
 # Single-service deployment: serve built React SPA if frontend/dist exists

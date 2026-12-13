@@ -6,12 +6,15 @@ import {
   ChevronDown,
   ChevronUp,
   Filter,
+  MapPin,
   Navigation,
   Play,
   Plus,
   Radio,
   Route as RouteIcon,
+  Search,
   ShieldAlert,
+  Square,
   Volume2,
   VolumeX,
 } from 'lucide-react';
@@ -30,6 +33,12 @@ import type {
 } from '../types';
 import { CATEGORY_LABELS, SEVERITY_COLORS } from '../utils/hazardStyles';
 import { haversineMeters, voiceAlerts } from '../utils/voice';
+
+interface NominatimHit {
+  display_name: string;
+  lat: string;
+  lon: string;
+}
 
 function promptForCategory(cat: HazardCategory): string {
   switch (cat) {
@@ -53,8 +62,27 @@ export const CommuterMapPage: React.FC = () => {
   const [zones, setZones] = useState<AccidentZone[]>([]);
   const [presets, setPresets] = useState<RoutePreset[]>([]);
 
-  const [sourceIdx, setSourceIdx] = useState<number>(0);
-  const [destIdx, setDestIdx] = useState<number>(2);
+  // Source & Destination points (preset, Nominatim search, or map click)
+  const [sourcePoint, setSourcePoint] = useState<RoutePreset>({
+    label: 'Silk Board Junction',
+    lat: 12.9177,
+    lng: 77.6238,
+  });
+  const [destPoint, setDestPoint] = useState<RoutePreset>({
+    label: 'Indiranagar 100ft Rd',
+    lat: 12.9719,
+    lng: 77.6412,
+  });
+
+  // Nominatim search state
+  const [searchTarget, setSearchTarget] = useState<'source' | 'dest' | null>(null);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchResults, setSearchResults] = useState<NominatimHit[]>([]);
+  const [searching, setSearching] = useState(false);
+
+  // Map pick mode for custom route endpoints
+  const [mapPickTarget, setMapPickTarget] = useState<'source' | 'dest' | null>(null);
+
   const [routeResult, setRouteResult] = useState<RouteComparisonResponse | null>(null);
   const [selectedRouteIdx, setSelectedRouteIdx] = useState(0);
   const [routeLoading, setRouteLoading] = useState(false);
@@ -63,6 +91,8 @@ export const CommuterMapPage: React.FC = () => {
   const [showResolved, setShowResolved] = useState<boolean>(true);
   const [showZones, setShowZones] = useState<boolean>(true);
   const [showSegments, setShowSegments] = useState<boolean>(true);
+  const [quorumOnlyVoice, setQuorumOnlyVoice] = useState<boolean>(false);
+
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(voiceAlerts.isEnabled());
   const [spokenIds, setSpokenIds] = useState<number[]>([]);
   const [lastAnnouncement, setLastAnnouncement] = useState<string | null>(null);
@@ -70,6 +100,12 @@ export const CommuterMapPage: React.FC = () => {
   const [mobileSheetOpen, setMobileSheetOpen] = useState<boolean>(false);
   const [liveRideActive, setLiveRideActive] = useState<boolean>(false);
   const watchIdRef = useRef<number | null>(null);
+
+  // Animated simulated ride state
+  const [simPlaying, setSimPlaying] = useState<boolean>(false);
+  const [simProgressPct, setSimProgressPct] = useState<number>(0);
+  const [simRiderPos, setSimRiderPos] = useState<[number, number] | null>(null);
+  const simTimerRef = useRef<number | null>(null);
 
   const [userPos, setUserPos] = useState<[number, number] | null>(null);
   const [mapCenter, setMapCenter] = useState<[number, number]>([12.953, 77.624]);
@@ -88,6 +124,10 @@ export const CommuterMapPage: React.FC = () => {
       setSegments(segData);
       setZones(zoneData);
       setPresets(presetData.waypoints);
+      if (presetData.waypoints.length >= 3) {
+        setSourcePoint(presetData.waypoints[0]);
+        setDestPoint(presetData.waypoints[2]);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load map data');
     }
@@ -97,35 +137,54 @@ export const CommuterMapPage: React.FC = () => {
     loadData();
   }, [loadData]);
 
-  // Clean up GPS watch on unmount
+  const stopSimRide = useCallback(() => {
+    if (simTimerRef.current !== null) {
+      window.clearInterval(simTimerRef.current);
+      simTimerRef.current = null;
+    }
+    setSimPlaying(false);
+  }, []);
+
   useEffect(() => {
     return () => {
       if (watchIdRef.current !== null && navigator.geolocation) {
         navigator.geolocation.clearWatch(watchIdRef.current);
       }
+      if (simTimerRef.current !== null) {
+        window.clearInterval(simTimerRef.current);
+      }
     };
   }, []);
 
+  const passesQuorum = useCallback(
+    (h: HazardReport) => {
+      if (!quorumOnlyVoice) return true;
+      return h.verification_status === 'VERIFIED' || h.report_count >= 2;
+    },
+    [quorumOnlyVoice]
+  );
+
   const checkProximityAlerts = useCallback(
-    (lat: number, lng: number) => {
+    (lat: number, lng: number, radiusMeters = 150) => {
       const activeHazards = hazards.filter(
-        (h) => !['RESOLVED', 'REJECTED', 'DUPLICATE'].includes(h.repair_status)
+        (h) =>
+          !['RESOLVED', 'REJECTED', 'DUPLICATE'].includes(h.repair_status) && passesQuorum(h)
       );
       for (const h of activeHazards) {
         const dist = haversineMeters(lat, lng, h.latitude, h.longitude);
-        if (dist <= 150) {
+        if (dist <= radiusMeters) {
           const prompt = promptForCategory(h.hazard_type);
           const fired = voiceAlerts.speakHazard(h.id, prompt);
           if (fired) {
             setSpokenIds((prev) => (prev.includes(h.id) ? prev : [...prev, h.id]));
             setLastAnnouncement(
-              `Live GPS Alert (${Math.round(dist)}m): "${prompt}" — ${h.location_name}`
+              `Alert (${Math.round(dist)}m): "${prompt}" — ${h.location_name}`
             );
           }
         }
       }
     },
-    [hazards]
+    [hazards, passesQuorum]
   );
 
   const toggleLiveRide = () => {
@@ -139,7 +198,7 @@ export const CommuterMapPage: React.FC = () => {
       return;
     }
 
-    // Unlock SpeechSynthesis directly inside user gesture for iOS Safari / Android Chrome
+    stopSimRide();
     setVoiceEnabled(true);
     voiceAlerts.resetSession();
     voiceAlerts.unlockAndConfirm('Live voice hazard alerts active.');
@@ -147,7 +206,7 @@ export const CommuterMapPage: React.FC = () => {
     setLastAnnouncement('Voice alerts unlocked. Listening to GPS proximity (150m radius)...');
 
     if (!navigator.geolocation) {
-      setError('GPS unavailable in this browser. Use "Simulate Next Alert" below.');
+      setError('GPS unavailable in this browser. Use "Play Simulated Ride" after finding a route.');
       return;
     }
 
@@ -185,36 +244,61 @@ export const CommuterMapPage: React.FC = () => {
     );
   };
 
+  const handleNominatimSearch = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!searchQuery.trim() || !searchTarget) return;
+    setSearching(true);
+    setError(null);
+    try {
+      const url = `https://nominatim.openstreetmap.org/search?format=json&limit=4&countrycodes=in&q=${encodeURIComponent(
+        searchQuery.trim()
+      )}`;
+      const resp = await fetch(url);
+      if (!resp.ok) throw new Error('Geocoding service unavailable');
+      const data = (await resp.json()) as NominatimHit[];
+      setSearchResults(data);
+      if (data.length === 0) {
+        setError('No OpenStreetMap matches found for that search.');
+      }
+    } catch {
+      setError('Nominatim search offline or rate-limited. Use Bengaluru presets or Pick on Map.');
+    } finally {
+      setSearching(false);
+    }
+  };
+
   const handleCalculateRoute = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
-    if (presets.length < 2) return;
-    const src = presets[sourceIdx];
-    const dst = presets[destIdx];
-    if (!src || !dst || sourceIdx === destIdx) {
-      setError('Please select two distinct waypoints for source and destination.');
+    if (
+      Math.abs(sourcePoint.lat - destPoint.lat) < 0.0002 &&
+      Math.abs(sourcePoint.lng - destPoint.lng) < 0.0002
+    ) {
+      setError('Please select two distinct points for source and destination.');
       return;
     }
+    stopSimRide();
     setError(null);
     setRouteLoading(true);
     voiceAlerts.resetSession();
     setSpokenIds([]);
     setLastAnnouncement(null);
+    setSimRiderPos(null);
+    setSimProgressPct(0);
 
     try {
       const res = await api.calculateRoutes({
-        source_lat: src.lat,
-        source_lng: src.lng,
-        dest_lat: dst.lat,
-        dest_lng: dst.lng,
-        source_label: src.label,
-        dest_label: dst.label,
+        source_lat: sourcePoint.lat,
+        source_lng: sourcePoint.lng,
+        dest_lat: destPoint.lat,
+        dest_lng: destPoint.lng,
+        source_label: sourcePoint.label,
+        dest_label: destPoint.label,
       });
       setRouteResult(res);
       setSelectedRouteIdx(0);
       if (res.routes[0]?.geometry?.[0]) {
         setMapCenter(res.routes[0].geometry[0]);
       }
-      // On phones, collapse sheet briefly or show results cleanly; keep open if user wants route selection
       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
         setMobileSheetOpen(true);
       }
@@ -226,6 +310,58 @@ export const CommuterMapPage: React.FC = () => {
   };
 
   const activeRoute = routeResult?.routes.find((r) => r.route_index === selectedRouteIdx) || null;
+
+  const startSimulatedRide = () => {
+    if (!activeRoute || activeRoute.geometry.length < 2) return;
+    if (simPlaying) {
+      stopSimRide();
+      return;
+    }
+
+    // Unlock audio on user tap
+    setVoiceEnabled(true);
+    voiceAlerts.resetSession();
+    voiceAlerts.unlockAndConfirm(`Starting simulated ride along ${activeRoute.label}.`);
+    setSpokenIds([]);
+    setSimPlaying(true);
+
+    if (typeof window !== 'undefined' && window.innerWidth < 1024) {
+      setMobileSheetOpen(false);
+    }
+
+    // Densify polyline into ~55 smooth steps
+    const raw = activeRoute.geometry;
+    const path: [number, number][] = [];
+    const targetSteps = 55;
+    const totalSegs = raw.length - 1;
+    for (let i = 0; i <= targetSteps; i++) {
+      const tGlobal = (i / targetSteps) * totalSegs;
+      const idx = Math.min(totalSegs - 1, Math.floor(tGlobal));
+      const localT = tGlobal - idx;
+      const [aLat, aLng] = raw[idx];
+      const [bLat, bLng] = raw[idx + 1];
+      path.push([aLat + (bLat - aLat) * localT, aLng + (bLng - aLng) * localT]);
+    }
+
+    let step = 0;
+    setSimRiderPos(path[0]);
+    setSimProgressPct(0);
+
+    simTimerRef.current = window.setInterval(() => {
+      step += 1;
+      if (step >= path.length) {
+        stopSimRide();
+        setSimProgressPct(100);
+        setLastAnnouncement(`Simulated ride complete: ${activeRoute.label}.`);
+        return;
+      }
+      const pos = path[step];
+      setSimRiderPos(pos);
+      setMapCenter(pos);
+      setSimProgressPct(Math.round((step / (path.length - 1)) * 100));
+      checkProximityAlerts(pos[0], pos[1], 180);
+    }, 220);
+  };
 
   const toggleVoice = () => {
     const next = !voiceEnabled;
@@ -264,21 +400,6 @@ export const CommuterMapPage: React.FC = () => {
     }
   };
 
-  const triggerMultiAlertSummary = () => {
-    if (!activeRoute) return;
-    if (activeRoute.hazards_on_route.length > 1) {
-      const msg = `Caution. Multiple road hazards reported ahead. ${activeRoute.hazards_on_route.length} hazards along ${activeRoute.label}.`;
-      setLastAnnouncement(msg);
-      voiceAlerts.speakRaw(msg);
-    } else if (activeRoute.hazards_on_route.length === 1) {
-      triggerNextVoiceAlert();
-    } else {
-      const msg = 'No reported hazards along this corridor. Ride attentively.';
-      setLastAnnouncement(msg);
-      voiceAlerts.speakRaw(msg);
-    }
-  };
-
   const handleConfirmHazard = async (id: number) => {
     if (!user) {
       setError('Sign in to confirm hazards on the road.');
@@ -305,7 +426,7 @@ export const CommuterMapPage: React.FC = () => {
 
   const panelBody = (
     <div className="p-4 space-y-4">
-      {/* Live Ride Voice Unlock Banner (ideal for phones) */}
+      {/* Live Ride Voice Unlock Banner */}
       <div className="flex items-center gap-2">
         <button
           type="button"
@@ -340,36 +461,161 @@ export const CommuterMapPage: React.FC = () => {
           </Link>
         </div>
 
+        {/* Source Selector + Search/Map Pick */}
         <div className="space-y-2">
           <div>
-            <label className="text-[11px] text-slate-600 dark:text-slate-400">Source (Bengaluru Demo)</label>
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] text-slate-600 dark:text-slate-400">Source</label>
+              <div className="flex items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTarget(searchTarget === 'source' ? null : 'source');
+                    setSearchResults([]);
+                  }}
+                  className="text-pink-600 dark:text-pink-400 hover:underline flex items-center gap-0.5"
+                >
+                  <Search className="w-3 h-3" /> Search
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMapPickTarget(mapPickTarget === 'source' ? null : 'source');
+                    if (window.innerWidth < 1024) setMobileSheetOpen(false);
+                  }}
+                  className={`flex items-center gap-0.5 ${
+                    mapPickTarget === 'source'
+                      ? 'text-amber-600 dark:text-amber-300 font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <MapPin className="w-3 h-3" /> Pick
+                </button>
+              </div>
+            </div>
             <select
-              value={sourceIdx}
-              onChange={(e) => setSourceIdx(Number(e.target.value))}
-              className="w-full mt-0.5 px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-sm md:text-xs text-slate-900 dark:text-white"
+              value={presets.find((p) => p.label === sourcePoint.label) ? sourcePoint.label : '__custom__'}
+              onChange={(e) => {
+                const found = presets.find((p) => p.label === e.target.value);
+                if (found) setSourcePoint(found);
+              }}
+              className="w-full mt-0.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-sm md:text-xs text-slate-900 dark:text-white"
             >
-              {presets.map((p, idx) => (
-                <option key={p.label} value={idx}>
+              {presets.map((p) => (
+                <option key={p.label} value={p.label}>
                   {p.label}
                 </option>
               ))}
+              {!presets.find((p) => p.label === sourcePoint.label) && (
+                <option value="__custom__">{sourcePoint.label}</option>
+              )}
             </select>
           </div>
+
+          {/* Destination Selector + Search/Map Pick */}
           <div>
-            <label className="text-[11px] text-slate-600 dark:text-slate-400">Destination</label>
+            <div className="flex items-center justify-between">
+              <label className="text-[11px] text-slate-600 dark:text-slate-400">Destination</label>
+              <div className="flex items-center gap-2 text-[11px]">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setSearchTarget(searchTarget === 'dest' ? null : 'dest');
+                    setSearchResults([]);
+                  }}
+                  className="text-pink-600 dark:text-pink-400 hover:underline flex items-center gap-0.5"
+                >
+                  <Search className="w-3 h-3" /> Search
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setMapPickTarget(mapPickTarget === 'dest' ? null : 'dest');
+                    if (window.innerWidth < 1024) setMobileSheetOpen(false);
+                  }}
+                  className={`flex items-center gap-0.5 ${
+                    mapPickTarget === 'dest'
+                      ? 'text-amber-600 dark:text-amber-300 font-semibold'
+                      : 'text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'
+                  }`}
+                >
+                  <MapPin className="w-3 h-3" /> Pick
+                </button>
+              </div>
+            </div>
             <select
-              value={destIdx}
-              onChange={(e) => setDestIdx(Number(e.target.value))}
-              className="w-full mt-0.5 px-3 py-2.5 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-sm md:text-xs text-slate-900 dark:text-white"
+              value={presets.find((p) => p.label === destPoint.label) ? destPoint.label : '__custom__'}
+              onChange={(e) => {
+                const found = presets.find((p) => p.label === e.target.value);
+                if (found) setDestPoint(found);
+              }}
+              className="w-full mt-0.5 px-3 py-2 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-sm md:text-xs text-slate-900 dark:text-white"
             >
-              {presets.map((p, idx) => (
-                <option key={p.label} value={idx}>
+              {presets.map((p) => (
+                <option key={p.label} value={p.label}>
                   {p.label}
                 </option>
               ))}
+              {!presets.find((p) => p.label === destPoint.label) && (
+                <option value="__custom__">{destPoint.label}</option>
+              )}
             </select>
           </div>
         </div>
+
+        {/* Inline Nominatim Address Search */}
+        {searchTarget && (
+          <div className="p-2.5 rounded-lg bg-[#0d1117] border border-sky-500/30 space-y-2">
+            <div className="flex gap-1.5">
+              <input
+                type="text"
+                value={searchQuery}
+                onChange={(e) => setSearchQuery(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    handleNominatimSearch(e);
+                  }
+                }}
+                placeholder={`Search OSM place for ${searchTarget}...`}
+                className="flex-1 px-2.5 py-1.5 rounded bg-[#131922] border border-slate-700 text-xs text-white"
+              />
+              <button
+                type="button"
+                onClick={handleNominatimSearch}
+                disabled={searching}
+                className="px-3 py-1.5 rounded bg-sky-600 text-white text-xs font-semibold"
+              >
+                {searching ? '...' : 'Go'}
+              </button>
+            </div>
+            {searchResults.length > 0 && (
+              <div className="space-y-1 max-h-32 overflow-y-auto">
+                {searchResults.map((hit, idx) => (
+                  <button
+                    key={idx}
+                    type="button"
+                    onClick={() => {
+                      const chosen: RoutePreset = {
+                        label: hit.display_name.split(',')[0],
+                        lat: Number(hit.lat),
+                        lng: Number(hit.lon),
+                      };
+                      if (searchTarget === 'source') setSourcePoint(chosen);
+                      else setDestPoint(chosen);
+                      setMapCenter([chosen.lat, chosen.lng]);
+                      setSearchTarget(null);
+                      setSearchResults([]);
+                    }}
+                    className="w-full text-left p-1.5 rounded hover:bg-slate-800 text-[11px] text-slate-200 truncate"
+                  >
+                    {hit.display_name}
+                  </button>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
 
         <div className="flex items-center gap-2">
           <button
@@ -400,7 +646,7 @@ export const CommuterMapPage: React.FC = () => {
         </div>
       )}
 
-      {/* Route Alternatives & Voice Alert Simulator */}
+      {/* Route Alternatives & Ride Simulator */}
       {routeResult && (
         <div className="space-y-3">
           <div className="text-[11px] text-slate-600 dark:text-slate-400 bg-white dark:bg-[#121a2f] rounded-lg p-2.5 border border-slate-200 dark:border-slate-800">
@@ -414,9 +660,11 @@ export const CommuterMapPage: React.FC = () => {
                 <button
                   key={rt.route_index}
                   onClick={() => {
+                    stopSimRide();
                     setSelectedRouteIdx(rt.route_index);
                     voiceAlerts.resetSession();
                     setSpokenIds([]);
+                    setSimRiderPos(null);
                   }}
                   className={`w-full text-left p-3 rounded-xl border transition-colors ${
                     selected
@@ -469,20 +717,42 @@ export const CommuterMapPage: React.FC = () => {
               <div className="flex gap-2">
                 <button
                   type="button"
-                  onClick={triggerNextVoiceAlert}
-                  className="flex-1 min-h-[40px] flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-700 dark:text-amber-300 text-xs font-medium"
+                  onClick={startSimulatedRide}
+                  className={`flex-1 min-h-[40px] flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg border text-xs font-semibold ${
+                    simPlaying
+                      ? 'bg-red-500/20 border-red-500/40 text-red-700 dark:text-red-300'
+                      : 'bg-emerald-600 hover:bg-emerald-500 border-emerald-500 text-white'
+                  }`}
                 >
-                  <Play className="w-3.5 h-3.5" />
-                  Simulate Next Alert
+                  {simPlaying ? (
+                    <>
+                      <Square className="w-3.5 h-3.5" />
+                      Stop Ride ({simProgressPct}%)
+                    </>
+                  ) : (
+                    <>
+                      <Play className="w-3.5 h-3.5" />
+                      Play Simulated Ride
+                    </>
+                  )}
                 </button>
                 <button
                   type="button"
-                  onClick={triggerMultiAlertSummary}
-                  className="min-h-[40px] py-1.5 px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-xs font-medium"
+                  onClick={triggerNextVoiceAlert}
+                  className="min-h-[40px] py-1.5 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-800 dark:text-amber-300 text-xs font-medium"
                 >
-                  Summary
+                  Step Alert
                 </button>
               </div>
+
+              {simPlaying && (
+                <div className="w-full h-1.5 rounded-full bg-slate-800 overflow-hidden">
+                  <div
+                    className="h-full bg-emerald-400 transition-all duration-200"
+                    style={{ width: `${simProgressPct}%` }}
+                  />
+                </div>
+              )}
 
               {lastAnnouncement && (
                 <div className="p-2 rounded-lg bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800 text-[11px] text-pink-700 dark:text-pink-300">
@@ -528,7 +798,7 @@ export const CommuterMapPage: React.FC = () => {
         </div>
       )}
 
-      {/* Map Layer Filters */}
+      {/* Map Layer & Anti-Spoof Quorum Filters */}
       <div className="rounded-xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-3 space-y-2.5">
         <div className="flex items-center justify-between gap-2">
           <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
@@ -576,6 +846,18 @@ export const CommuterMapPage: React.FC = () => {
             />
             Resolved
           </label>
+          <label
+            className="flex items-center gap-1.5 cursor-pointer text-sky-300"
+            title="Only speak voice warnings for verified or 2+ confirmed hazards"
+          >
+            <input
+              type="checkbox"
+              checked={quorumOnlyVoice}
+              onChange={(e) => setQuorumOnlyVoice(e.target.checked)}
+              className="rounded border-slate-700"
+            />
+            Quorum Voice Filter (2+ / Verified)
+          </label>
         </div>
       </div>
 
@@ -612,30 +894,65 @@ export const CommuterMapPage: React.FC = () => {
             selectedRouteIndex={selectedRouteIdx}
             onSelectRoute={setSelectedRouteIdx}
             userPosition={userPos}
+            simulatedRiderPosition={simRiderPos}
             onLocateMe={handleLocateMe}
+            pickMode={mapPickTarget !== null}
+            onMapPick={(lat, lng) => {
+              if (mapPickTarget === 'source') {
+                setSourcePoint({
+                  label: `Pinned Start (${lat.toFixed(3)}, ${lng.toFixed(3)})`,
+                  lat,
+                  lng,
+                });
+              } else if (mapPickTarget === 'dest') {
+                setDestPoint({
+                  label: `Pinned End (${lat.toFixed(3)}, ${lng.toFixed(3)})`,
+                  lat,
+                  lng,
+                });
+              }
+              setMapPickTarget(null);
+              if (window.innerWidth < 1024) setMobileSheetOpen(true);
+            }}
             center={mapCenter}
           />
 
+          {/* Pick-on-map helper banner */}
+          {mapPickTarget && (
+            <div className="absolute top-3 left-14 right-16 z-30 px-3.5 py-2 rounded-xl bg-amber-500 text-slate-950 text-xs font-bold shadow-lg flex items-center justify-between">
+              <span>Tap anywhere on the map to set {mapPickTarget.toUpperCase()}</span>
+              <button
+                type="button"
+                onClick={() => setMapPickTarget(null)}
+                className="underline ml-2"
+              >
+                Cancel
+              </button>
+            </div>
+          )}
+
           {/* Top Floating Transparency Strip (desktop) */}
-          <div className="hidden md:flex items-center gap-3 absolute top-3 left-14 z-30 px-3.5 py-2 rounded-xl bg-white dark:bg-[#121a2f]/90 border border-slate-300 dark:border-slate-700/80 backdrop-blur text-[11px] text-slate-700 dark:text-slate-300 shadow-lg">
-            <span className="flex items-center gap-1 text-amber-700 dark:text-amber-300 font-medium">
-              <AlertTriangle className="w-3.5 h-3.5" />
-              Road-condition risk ≠ accident probability
-            </span>
-            <span className="text-slate-600">|</span>
-            <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
-              <ShieldAlert className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400" />
-              OSM coverage is partial
-            </span>
-            <span className="text-slate-600">|</span>
-            <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
-              <CheckCircle2 className="w-3.5 h-3.5" />
-              Bengaluru Demo Seed Active
-            </span>
-          </div>
+          {!mapPickTarget && (
+            <div className="hidden md:flex items-center gap-3 absolute top-3 left-14 z-30 px-3.5 py-2 rounded-xl bg-white/90 dark:bg-[#121a2f]/90 border border-slate-300 dark:border-slate-700/80 backdrop-blur text-[11px] text-slate-700 dark:text-slate-300 shadow-lg">
+              <span className="flex items-center gap-1 text-amber-700 dark:text-amber-300 font-medium">
+                <AlertTriangle className="w-3.5 h-3.5" />
+                Road-condition risk ≠ accident probability
+              </span>
+              <span className="text-slate-400 dark:text-slate-600">|</span>
+              <span className="flex items-center gap-1 text-slate-700 dark:text-slate-300">
+                <ShieldAlert className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400" />
+                OSM coverage is partial
+              </span>
+              <span className="text-slate-400 dark:text-slate-600">|</span>
+              <span className="flex items-center gap-1 text-emerald-600 dark:text-emerald-400">
+                <CheckCircle2 className="w-3.5 h-3.5" />
+                Bengaluru Demo Seed Active
+              </span>
+            </div>
+          )}
 
           {/* Mobile Quick Floating Voice Announcement Chip */}
-          {lastAnnouncement && !mobileSheetOpen && (
+          {lastAnnouncement && !mobileSheetOpen && !mapPickTarget && (
             <div className="lg:hidden absolute top-3 left-14 right-16 z-30 px-3 py-2 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-pink-500/40 text-[11px] text-pink-800 dark:text-pink-200 shadow-lg truncate">
               {lastAnnouncement}
             </div>
@@ -658,12 +975,16 @@ export const CommuterMapPage: React.FC = () => {
                 </div>
                 <div className="min-w-0">
                   <div className="text-xs font-semibold text-slate-900 dark:text-white truncate">
-                    {activeRoute
+                    {simPlaying
+                      ? `Simulated Ride • ${simProgressPct}%`
+                      : activeRoute
                       ? `${activeRoute.label} • ${activeRoute.hazard_count} hazard(s)`
                       : `Route Planner & ${filteredHazards.length} Hazards`}
                   </div>
                   <div className="text-[11px] text-slate-600 dark:text-slate-400 truncate">
-                    {mobileSheetOpen ? 'Tap to return to full map' : 'Tap to plan route or trigger voice alerts'}
+                    {mobileSheetOpen
+                      ? 'Tap to return to full map'
+                      : 'Tap to plan route, play ride, or trigger alerts'}
                   </div>
                 </div>
               </div>

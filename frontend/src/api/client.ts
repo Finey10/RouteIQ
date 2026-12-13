@@ -174,16 +174,58 @@ export const api = {
 
   // AI Detection
   getAIStatus: () =>
-    request<{ yolo_loaded: boolean; model_status: string; note: string }>('/ai/status'),
+    request<{
+      yolo_loaded: boolean;
+      model_status: string;
+      note: string;
+      yolo_model_url_configured?: boolean;
+      deployment_note?: string;
+    }>('/ai/status'),
 
-  detectHazardImage: (file: File) => {
+  detectHazardImage: (file: File, coords?: { latitude: number; longitude: number }) => {
     const form = new FormData();
     form.append('file', file);
+    if (coords) {
+      form.append('latitude', String(coords.latitude));
+      form.append('longitude', String(coords.longitude));
+    }
     return request<AIDetectionResponse>('/ai/detect', {
       method: 'POST',
       body: form,
     });
   },
+
+  // Integrations & Anti-Spoof
+  checkRoadSnap: (lat: number, lng: number) =>
+    request<{
+      checked: boolean;
+      on_road: boolean;
+      snap_distance_m: number | null;
+      road_name: string | null;
+    }>(`/integrations/road-snap?lat=${lat}&lng=${lng}`),
+
+  testWebhookReport: (payload: {
+    channel: 'TELEGRAM' | 'WHATSAPP' | 'DASHCAM';
+    sender_handle: string;
+    hazard_type: HazardCategory;
+    latitude: number;
+    longitude: number;
+    location_name: string;
+    area_name: string;
+    message_text: string;
+    severity: SeverityLevel;
+  }) =>
+    request<{
+      status: string;
+      channel: string;
+      hazard_id: number;
+      risk_score: number;
+      agent_run_id: number;
+      agent_recommendation: string | null;
+    }>('/integrations/webhook/report', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   // Routing
   getRoutePresets: () => request<{ city: string; waypoints: RoutePreset[] }>('/routes/presets'),

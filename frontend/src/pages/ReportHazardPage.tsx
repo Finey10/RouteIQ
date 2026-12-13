@@ -56,9 +56,7 @@ export const ReportHazardPage: React.FC = () => {
     );
   };
 
-  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
-    const rawFile = e.target.files?.[0];
-    if (!rawFile) return;
+  const processSelectedFile = async (rawFile: File) => {
     if (!user) {
       setError('Please sign in first to upload road photos and submit reports.');
       return;
@@ -69,7 +67,7 @@ export const ReportHazardPage: React.FC = () => {
       const file = await compressImageForMobile(rawFile);
       const [uploadRes, detectRes] = await Promise.all([
         api.uploadHazardImage(file),
-        api.detectHazardImage(file),
+        api.detectHazardImage(file, { latitude, longitude }),
       ]);
       setImageUrl(uploadRes.image_url);
       setAiResult(detectRes);
@@ -79,6 +77,28 @@ export const ReportHazardPage: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Photo upload/AI analysis failed');
     } finally {
       setAnalyzing(false);
+    }
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const rawFile = e.target.files?.[0];
+    if (!rawFile) return;
+    await processSelectedFile(rawFile);
+  };
+
+  const handleUseSamplePhoto = async (
+    samplePath: string,
+    filename: string,
+    hintCategory: HazardCategory
+  ) => {
+    try {
+      const res = await fetch(samplePath);
+      const blob = await res.blob();
+      const file = new File([blob], filename, { type: 'image/png' });
+      await processSelectedFile(file);
+      setCategory(hintCategory);
+    } catch {
+      setError('Could not load sample road photo.');
     }
   };
 
@@ -200,8 +220,52 @@ export const ReportHazardPage: React.FC = () => {
                     <span>{(aiResult.confidence_score * 100).toFixed(0)}% conf</span>
                   </div>
                   <p className="text-[11px] text-amber-900/80 dark:text-amber-200/80">{aiResult.disclaimer}</p>
+                  {aiResult.exif_audit?.spoof_flags && aiResult.exif_audit.spoof_flags.length > 0 && (
+                    <p className="text-[11px] text-red-700 dark:text-red-300 font-medium">
+                      Metadata check: {aiResult.exif_audit.spoof_flags.join('; ')}
+                    </p>
+                  )}
                 </div>
               )}
+
+              <div className="flex flex-wrap items-center gap-2 pt-1">
+                <span className="text-[11px] text-slate-400">Demo samples:</span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleUseSamplePhoto('/samples/pothole_sample.png', 'pothole_sample.png', 'POTHOLE')
+                  }
+                  className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700"
+                >
+                  Pothole
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleUseSamplePhoto(
+                      '/samples/waterlogging_sample.png',
+                      'waterlogging_sample.png',
+                      'WATERLOGGING'
+                    )
+                  }
+                  className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700"
+                >
+                  Waterlogging
+                </button>
+                <button
+                  type="button"
+                  onClick={() =>
+                    handleUseSamplePhoto(
+                      '/samples/damaged_road_sample.png',
+                      'damaged_road_sample.png',
+                      'DAMAGED_ROAD'
+                    )
+                  }
+                  className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-[11px] text-slate-200 border border-slate-700"
+                >
+                  Damaged Road
+                </button>
+              </div>
 
               {imageUrl && (
                 <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400">
