@@ -283,13 +283,13 @@ export const HazardDetailPage: React.FC = () => {
           </div>
         </div>
 
-        {/* RouteIQ Hazard Intelligence Agent Orchestration Trace */}
-        <div className="rounded-2xl border border-pink-500/30 bg-[#111824] p-5 space-y-4">
+        {/* Aegis Hazard Intelligence Agent Orchestration Trace */}
+        <div className="rounded-2xl border border-pink-500/30 bg-white dark:bg-[#111824] p-5 space-y-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
               <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
                 <Bot className="w-4 h-4 text-pink-600 dark:text-pink-400" />
-                RouteIQ Hazard Intelligence Agent Trace
+                Aegis Hazard Intelligence Agent Trace
               </h2>
               <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
                 {agentDetail?.latest_run

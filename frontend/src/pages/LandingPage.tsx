@@ -206,7 +206,7 @@ export const LandingPage: React.FC = () => {
               </p>
 
               <p className="font-mono text-xs sm:text-sm text-slate-600 dark:text-slate-300/90 leading-relaxed max-w-xl">
-                RouteIQ brings OpenStreetMap routes, rider hazard reports, and photo checks into
+                Aegis brings OpenStreetMap routes, rider hazard reports, and photo checks into
                 one map—giving two-wheeler commuters timely voice alerts and helping local NGOs
                 verify and track real repairs.
               </p>
@@ -376,7 +376,7 @@ export const LandingPage: React.FC = () => {
             <div className="lg:col-span-4 space-y-5">
               <div className="space-y-1.5">
                 <div className="text-[11px] font-semibold uppercase tracking-[0.2em] text-pink-700 dark:text-pink-300/80">
-                  Why we built RouteIQ
+                  Why we built Aegis
                 </div>
                 <h2 className="text-2xl sm:text-3xl font-extrabold tracking-tight text-slate-900 dark:text-white">
                   Built for real streets
@@ -385,7 +385,7 @@ export const LandingPage: React.FC = () => {
 
               <p className="font-mono text-xs sm:text-sm text-slate-600 dark:text-slate-300/90 leading-relaxed">
                 Most navigation apps optimize for minutes saved, not whether a dark service road
-                has a knee-deep pothole or standing water. RouteIQ scores road condition clearly
+                has a knee-deep pothole or standing water. Aegis scores road condition clearly
                 and gives local teams a trackable way to close the fix.
               </p>
 

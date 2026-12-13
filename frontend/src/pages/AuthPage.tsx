@@ -16,32 +16,32 @@ const DEMO_ACCOUNTS: {
   {
     role: 'COMMUTER',
     label: 'Commuter Demo',
-    email: 'commuter@routeiq.demo',
-    password: 'RouteIQ@123',
+    email: 'commuter@aegis.demo',
+    password: 'Aegis@123',
     desc: 'Navigate routes, hear voice alerts, confirm hazards & submit reports.',
     redirect: '/map',
   },
   {
     role: 'VOLUNTEER',
     label: 'Volunteer Demo',
-    email: 'volunteer@routeiq.demo',
-    password: 'RouteIQ@123',
+    email: 'volunteer@aegis.demo',
+    password: 'Aegis@123',
     desc: 'View assigned repairs, update field status & submit repair evidence.',
     redirect: '/volunteer',
   },
   {
     role: 'NGO_COORDINATOR',
     label: 'NGO Coordinator Demo',
-    email: 'ngo@routeiq.demo',
-    password: 'RouteIQ@123',
+    email: 'ngo@aegis.demo',
+    password: 'Aegis@123',
     desc: 'Verify incoming reports, assign volunteers & view city analytics.',
     redirect: '/ngo',
   },
   {
     role: 'ADMIN',
     label: 'Administrator Demo',
-    email: 'admin@routeiq.demo',
-    password: 'RouteIQ@123',
+    email: 'admin@aegis.demo',
+    password: 'Aegis@123',
     desc: 'Manage user roles, ingest OSM tags & configure accident zones.',
     redirect: '/admin',
   },
@@ -99,7 +99,7 @@ export const AuthPage: React.FC = () => {
         <div className="lg:col-span-6 rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-6 space-y-5">
           <div className="flex items-center justify-between">
             <h1 className="text-xl font-bold text-slate-900 dark:text-white">
-              {mode === 'login' ? 'Sign in to RouteIQ' : 'Create RouteIQ Account'}
+              {mode === 'login' ? 'Sign in to Aegis' : 'Create Aegis Account'}
             </h1>
             <div className="inline-flex rounded-lg bg-slate-50 dark:bg-[#0b1122] p-1 border border-slate-200 dark:border-slate-800 text-xs">
               <button

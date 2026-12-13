@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 
 
-def _login(client, email: str, password: str = "RouteIQ@123") -> str:
+def _login(client, email: str, password: str = "Aegis@123") -> str:
     resp = client.post("/api/auth/login", json={"email": email, "password": password})
     assert resp.status_code == 200, resp.text
     return resp.json()["access_token"]
@@ -18,9 +18,9 @@ def _make_sample_road_png() -> bytes:
 
 
 def test_agent_intake_with_uploaded_image_and_6_stages(client):
-    commuter_tok = _login(client, "commuter@routeiq.demo")
-    ngo_tok = _login(client, "ngo@routeiq.demo")
-    vol_tok = _login(client, "volunteer@routeiq.demo")
+    commuter_tok = _login(client, "commuter@aegis.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
+    vol_tok = _login(client, "volunteer@aegis.demo")
 
     # Upload road image WITHOUT pre-running /api/ai/detect so agent vision tool runs on disk
     up = client.post(
@@ -120,8 +120,8 @@ def test_agent_intake_with_uploaded_image_and_6_stages(client):
 
 
 def test_agent_honestly_skips_vision_when_no_image_and_handles_reject(client):
-    commuter_tok = _login(client, "commuter@routeiq.demo")
-    ngo_tok = _login(client, "ngo@routeiq.demo")
+    commuter_tok = _login(client, "commuter@aegis.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
 
     created = client.post(
         "/api/hazards",
@@ -162,8 +162,8 @@ def test_agent_honestly_skips_vision_when_no_image_and_handles_reject(client):
 
 
 def test_agent_duplicate_detection_and_human_approval(client):
-    commuter_tok = _login(client, "commuter@routeiq.demo")
-    ngo_tok = _login(client, "ngo@routeiq.demo")
+    commuter_tok = _login(client, "commuter@aegis.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
 
     # Submit near seeded Koramangala Critical Pothole (12.9352, 77.6245)
     created = client.post(
@@ -206,7 +206,7 @@ def test_agent_duplicate_detection_and_human_approval(client):
 
 
 def test_agent_overdue_monitoring_and_overview(client):
-    ngo_tok = _login(client, "ngo@routeiq.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
 
     monitor_resp = client.post(
         "/api/agent/monitor",
@@ -230,8 +230,8 @@ def test_agent_overdue_monitoring_and_overview(client):
 
 
 def test_agent_repair_evidence_resolution_approval(client):
-    ngo_tok = _login(client, "ngo@routeiq.demo")
-    vol_tok = _login(client, "volunteer@routeiq.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
+    vol_tok = _login(client, "volunteer@aegis.demo")
 
     # Seeded Hazard #2 (Silk Board Waterlogging) is INSPECTION_ASSIGNED to Vikram Volunteer
     hazards = client.get("/api/hazards").json()

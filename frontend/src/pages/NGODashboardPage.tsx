@@ -325,7 +325,7 @@ export const NGODashboardPage: React.FC = () => {
           </div>
         )}
 
-        {/* RouteIQ Hazard Intelligence Agent — Human-in-the-Loop Queue */}
+        {/* Aegis Hazard Intelligence Agent — Human-in-the-Loop Queue */}
         {agentOverview && (
           <div className="rounded-2xl border border-pink-500/30 bg-[#111824] p-5 space-y-4">
             <div className="flex flex-wrap items-center justify-between gap-3">

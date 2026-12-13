@@ -3,7 +3,7 @@ import cv2
 import numpy as np
 
 
-def _login(client, email: str, password: str = "RouteIQ@123") -> str:
+def _login(client, email: str, password: str = "Aegis@123") -> str:
     resp = client.post("/api/auth/login", json={"email": email, "password": password})
     assert resp.status_code == 200, resp.text
     return resp.json()["access_token"]
@@ -68,9 +68,9 @@ def test_ai_detection_and_upload_validation(client):
 
 
 def test_end_to_end_report_verify_assign_repair_resolve(client):
-    commuter_tok = _login(client, "commuter@routeiq.demo")
-    ngo_tok = _login(client, "ngo@routeiq.demo")
-    vol_tok = _login(client, "volunteer@routeiq.demo")
+    commuter_tok = _login(client, "commuter@aegis.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
+    vol_tok = _login(client, "volunteer@aegis.demo")
 
     # 1. Commuter uploads photo & creates hazard report
     png_bytes = _make_sample_road_png()
@@ -138,7 +138,7 @@ def test_end_to_end_report_verify_assign_repair_resolve(client):
         "/api/ngo/volunteers",
         headers={"Authorization": f"Bearer {ngo_tok}"},
     ).json()
-    vikram = next(v for v in vols if v["email"] == "volunteer@routeiq.demo")
+    vikram = next(v for v in vols if v["email"] == "volunteer@aegis.demo")
 
     assign = client.post(
         f"/api/hazards/{hazard_id}/assign",
@@ -192,7 +192,7 @@ def test_route_calculation_and_ngo_analytics(client):
     assert len(routes) >= 1
     assert routes[0]["distance_meters"] > 0
 
-    ngo_tok = _login(client, "ngo@routeiq.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
     analytics = client.get(
         "/api/ngo/analytics",
         headers={"Authorization": f"Bearer {ngo_tok}"},

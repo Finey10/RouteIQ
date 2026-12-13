@@ -236,7 +236,7 @@ def create_hazard(
     db.flush()
     hazard.risk_score = score_hazard_model(hazard)["score"]
 
-    # Run RouteIQ Hazard Intelligence Agent intake triage (prepares recommendation, awaits human approval)
+    # Run Aegis Hazard Intelligence Agent intake triage (prepares recommendation, awaits human approval)
     hazard_agent.triage_hazard(db=db, hazard=hazard, trigger_type=AgentTriggerType.NEW_REPORT_INTAKE)
 
     db.commit()

@@ -1,5 +1,5 @@
 """
-RouteIQ Road-Condition Risk Scoring Engine.
+Aegis Road-Condition Risk Scoring Engine.
 
 Configurable, explainable 0-100 scoring model evaluating road hazard severity,
 report frequency/confirmations, verification strength, recency decay, and

@@ -1,4 +1,4 @@
-"""Minimal runnable Browserless example for RouteIQ.
+"""Minimal runnable Browserless example for Aegis.
 
 Connects to a Browserless managed browser and prints the title of a public page.
 Run it from the backend folder:

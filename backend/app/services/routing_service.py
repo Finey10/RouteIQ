@@ -172,14 +172,14 @@ def _build_fallback_routes(
             "geometry": route_a,
             "distance": max(300.0, direct_dist),
             "duration": max(60.0, direct_dist / 7.5),
-            "provider": "RouteIQ Offline Corridor Fallback",
+            "provider": "Aegis Offline Corridor Fallback",
             "is_fallback": True,
         },
         {
             "geometry": route_b,
             "distance": max(350.0, direct_dist * 1.16),
             "duration": max(75.0, (direct_dist * 1.16) / 7.5),
-            "provider": "RouteIQ Offline Corridor Fallback",
+            "provider": "Aegis Offline Corridor Fallback",
             "is_fallback": True,
         },
     ]

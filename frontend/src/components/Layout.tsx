@@ -96,7 +96,7 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
               <Navigation className="w-3.5 h-3.5" />
             </span>
             <span className="font-extrabold tracking-tight text-slate-900 text-sm sm:text-base">
-              ROUTE<span className="text-pink-600">IQ</span>
+              AEG<span className="text-pink-600">IS</span>
             </span>
           </Link>
 

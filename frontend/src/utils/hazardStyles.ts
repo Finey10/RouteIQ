@@ -94,7 +94,7 @@ export function createHazardDivIcon(category: HazardCategory, severity: Severity
   `;
   return L.divIcon({
     html,
-    className: 'routeiq-hazard-marker',
+    className: 'aegis-hazard-marker',
     iconSize: [32, 32],
     iconAnchor: [16, 16],
     popupAnchor: [0, -16],
@@ -103,7 +103,7 @@ export function createHazardDivIcon(category: HazardCategory, severity: Severity
 
 export const userLocationIcon = L.divIcon({
   html: `<div style="width:18px;height:18px;border-radius:9999px;background:#3b82f6;border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(59,130,246,0.28);"></div>`,
-  className: 'routeiq-user-marker',
+  className: 'aegis-user-marker',
   iconSize: [18, 18],
   iconAnchor: [9, 9],
 });
