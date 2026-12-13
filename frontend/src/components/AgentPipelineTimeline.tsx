@@ -29,30 +29,30 @@ interface AgentPipelineTimelineProps {
 function statusBadgeStyle(stepStatus: string): string {
   switch (stepStatus) {
     case 'COMPLETED':
-      return 'bg-emerald-500/15 text-emerald-300 border-emerald-500/30';
+      return 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border-emerald-500/30';
     case 'FLAGGED':
-      return 'bg-amber-500/15 text-amber-300 border-amber-500/35';
+      return 'bg-amber-500/15 text-amber-700 dark:text-amber-300 border-amber-500/35';
     case 'PENDING_HUMAN':
-      return 'bg-sky-500/15 text-sky-300 border-sky-500/35';
+      return 'bg-pink-500/15 text-pink-700 dark:text-pink-300 border-pink-500/35';
     case 'SKIPPED':
-      return 'bg-slate-800/80 text-slate-400 border-slate-700';
+      return 'bg-slate-100 dark:bg-slate-800/80 text-slate-600 dark:text-slate-400 border-slate-300 dark:border-slate-700';
     case 'FAILED':
-      return 'bg-red-500/15 text-red-300 border-red-500/30';
+      return 'bg-red-500/15 text-red-700 dark:text-red-300 border-red-500/30';
     default:
-      return 'bg-slate-900 text-slate-500 border-slate-800';
+      return 'bg-slate-100 dark:bg-slate-900 text-slate-500 border-slate-200 dark:border-slate-800';
   }
 }
 
 function StatusIcon({ status }: { status: string }) {
   switch (status) {
     case 'COMPLETED':
-      return <CheckCircle2 className="w-4 h-4 text-emerald-400 shrink-0" />;
+      return <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />;
     case 'FLAGGED':
-      return <AlertTriangle className="w-4 h-4 text-amber-400 shrink-0" />;
+      return <AlertTriangle className="w-4 h-4 text-amber-600 dark:text-amber-400 shrink-0" />;
     case 'PENDING_HUMAN':
-      return <Clock className="w-4 h-4 text-sky-400 shrink-0" />;
+      return <Clock className="w-4 h-4 text-pink-600 dark:text-pink-400 shrink-0" />;
     case 'SKIPPED':
-      return <SkipForward className="w-4 h-4 text-slate-400 shrink-0" />;
+      return <SkipForward className="w-4 h-4 text-slate-600 dark:text-slate-400 shrink-0" />;
     default:
       return <Clock className="w-4 h-4 text-slate-600 shrink-0" />;
   }
@@ -117,15 +117,15 @@ export const AgentPipelineTimeline: React.FC<AgentPipelineTimelineProps> = ({
         return (
           <div
             key={item.stage}
-            className="rounded-xl border border-slate-800 bg-[#0d1117] p-3 space-y-2"
+            className="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-[#0b1122] p-3 space-y-2"
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2.5">
-                <span className="w-5 h-5 rounded-full bg-slate-800 text-[10px] font-bold text-slate-300 flex items-center justify-center">
+                <span className="w-5 h-5 rounded-full bg-slate-100 dark:bg-slate-800 text-[10px] font-bold text-slate-700 dark:text-slate-300 flex items-center justify-center">
                   {idx + 1}
                 </span>
                 <StatusIcon status={displayStatus} />
-                <span className="text-xs font-semibold text-white">{item.label}</span>
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">{item.label}</span>
                 <span
                   className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusBadgeStyle(
                     displayStatus
@@ -135,9 +135,9 @@ export const AgentPipelineTimeline: React.FC<AgentPipelineTimelineProps> = ({
                 </span>
               </div>
 
-              <div className="flex items-center gap-2 text-[11px] text-slate-400">
+              <div className="flex items-center gap-2 text-[11px] text-slate-600 dark:text-slate-400">
                 {entry?.tool_name && (
-                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-900 border border-slate-800 font-mono text-[10px] text-sky-300">
+                  <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-800 font-mono text-[10px] text-pink-700 dark:text-pink-300">
                     <Wrench className="w-3 h-3" />
                     {entry.tool_name}
                   </span>
@@ -151,7 +151,7 @@ export const AgentPipelineTimeline: React.FC<AgentPipelineTimelineProps> = ({
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                    className="inline-flex items-center gap-0.5 text-[11px] text-sky-400 hover:text-sky-300"
+                    className="inline-flex items-center gap-0.5 text-[11px] text-pink-600 dark:text-pink-400 hover:text-pink-700 dark:text-pink-300"
                   >
                     {isExpanded ? (
                       <>
@@ -167,12 +167,12 @@ export const AgentPipelineTimeline: React.FC<AgentPipelineTimelineProps> = ({
               </div>
             </div>
 
-            <p className="text-xs text-slate-300 pl-7 leading-relaxed">
+            <p className="text-xs text-slate-700 dark:text-slate-300 pl-7 leading-relaxed">
               {entry ? entry.decision_reason : 'Step not yet executed for this hazard.'}
             </p>
 
             {isExpanded && entry && (
-              <div className="ml-7 p-2.5 rounded-lg bg-[#090c10] border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto space-y-2">
+              <div className="ml-7 p-2.5 rounded-lg bg-[#f4f6fb] dark:bg-[#0a0f1e] border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300 overflow-x-auto space-y-2">
                 {entry.tool_input && (
                   <div>
                     <div className="text-[10px] uppercase text-slate-500 mb-0.5">Tool Input</div>
@@ -204,8 +204,8 @@ export const AgentPipelineTimeline: React.FC<AgentPipelineTimelineProps> = ({
           >
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2">
-                <Bot className="w-4 h-4 text-emerald-400 shrink-0" />
-                <span className="text-xs font-semibold text-white">{entry.stage_label}</span>
+                <Bot className="w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0" />
+                <span className="text-xs font-semibold text-slate-900 dark:text-white">{entry.stage_label}</span>
                 <span
                   className={`text-[10px] font-semibold px-2 py-0.5 rounded-full border ${statusBadgeStyle(
                     entry.step_status
@@ -214,22 +214,22 @@ export const AgentPipelineTimeline: React.FC<AgentPipelineTimelineProps> = ({
                   {entry.step_status.replace('_', ' ')}
                 </span>
               </div>
-              <div className="flex items-center gap-2 text-[10px] text-slate-400">
+              <div className="flex items-center gap-2 text-[10px] text-slate-600 dark:text-slate-400">
                 <span>{new Date(entry.created_at).toLocaleString()}</span>
                 {showToolPayloads && entry.tool_output && (
                   <button
                     type="button"
                     onClick={() => setExpandedId(isExpanded ? null : entry.id)}
-                    className="text-sky-400 hover:underline"
+                    className="text-pink-600 dark:text-pink-400 hover:underline"
                   >
                     {isExpanded ? 'Hide JSON' : 'Inspect'}
                   </button>
                 )}
               </div>
             </div>
-            <p className="text-xs text-slate-200 pl-6">{entry.decision_reason}</p>
+            <p className="text-xs text-slate-800 dark:text-slate-200 pl-6">{entry.decision_reason}</p>
             {isExpanded && entry.tool_output && (
-              <pre className="ml-6 p-2 rounded bg-[#090c10] border border-slate-800 text-[11px] font-mono text-slate-300 overflow-x-auto">
+              <pre className="ml-6 p-2 rounded bg-[#f4f6fb] dark:bg-[#0a0f1e] border border-slate-200 dark:border-slate-800 text-[11px] font-mono text-slate-700 dark:text-slate-300 overflow-x-auto">
                 {JSON.stringify(entry.tool_output, null, 2)}
               </pre>
             )}

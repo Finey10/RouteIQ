@@ -84,6 +84,14 @@ export interface AIDetectionResponse {
   image_height: number;
   processing_ms: number;
   opencv_metrics: Record<string, number>;
+  exif_audit?: {
+    has_exif: boolean;
+    exif_lat?: number | null;
+    exif_lng?: number | null;
+    exif_timestamp?: string | null;
+    gps_mismatch_m?: number | null;
+    spoof_flags: string[];
+  } | null;
 }
 
 export interface HazardReport {

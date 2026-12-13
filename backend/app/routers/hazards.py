@@ -37,6 +37,7 @@ from ..schemas import (
     VolunteerAssignmentOut,
 )
 from ..security import get_current_user, require_roles
+from ..services.anti_spoof import check_osrm_road_snap
 from ..services.hazard_agent import hazard_agent
 from ..services.risk_engine import score_hazard_model
 from ..services.workflow import (
@@ -206,20 +207,31 @@ async def upload_hazard_image(
 
 
 @router.post("", response_model=HazardOut, status_code=status.HTTP_201_CREATED)
-def create_hazard(
+async def create_hazard(
     payload: HazardCreate,
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ):
+    notes_text = payload.notes.strip()
+    road_snap = await check_osrm_road_snap(payload.latitude, payload.longitude)
+    if road_snap.get("checked") and not road_snap.get("on_road"):
+        dist_m = road_snap.get("snap_distance_m")
+        flag_note = (
+            f"[Anti-Spoof Audit]: Pin is {dist_m}m from nearest mapped road — requires coordinator verification."
+        )
+        notes_text = f"{notes_text}\n{flag_note}".strip()
+
     hazard = HazardReport(
         reporter_id=current_user.id,
         hazard_type=payload.hazard_type,
         latitude=payload.latitude,
         longitude=payload.longitude,
-        location_name=payload.location_name.strip() or f"{payload.latitude:.4f}, {payload.longitude:.4f}",
+        location_name=payload.location_name.strip()
+        or road_snap.get("road_name")
+        or f"{payload.latitude:.4f}, {payload.longitude:.4f}",
         area_name=payload.area_name.strip() or "Bengaluru",
         description=payload.description.strip(),
-        notes=payload.notes.strip(),
+        notes=notes_text,
         severity=payload.severity,
         confidence_score=payload.confidence_score,
         ai_is_simulated=payload.ai_is_simulated,
@@ -236,7 +248,7 @@ def create_hazard(
     db.flush()
     hazard.risk_score = score_hazard_model(hazard)["score"]
 
-    # Run RouteIQ Hazard Intelligence Agent intake triage (prepares recommendation, awaits human approval)
+    # Run Aegis Hazard Intelligence Agent intake triage (prepares recommendation, awaits human approval)
     hazard_agent.triage_hazard(db=db, hazard=hazard, trigger_type=AgentTriggerType.NEW_REPORT_INTAKE)
 
     db.commit()

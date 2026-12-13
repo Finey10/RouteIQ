@@ -3,32 +3,129 @@
 @tailwind utilities;
 
 :root {
+  color-scheme: light;
+}
+
+html.dark {
   color-scheme: dark;
 }
 
 body {
-  background-color: #090c10;
-  color: #f1f5f9;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background-color: #f4f6fb;
+  background-image:
+    radial-gradient(circle at 85% 6%, rgba(236, 72, 153, 0.08), transparent 36%),
+    radial-gradient(circle at 12% 78%, rgba(219, 39, 119, 0.05), transparent 42%);
+  background-attachment: fixed;
+  color: #0f172a;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+  -webkit-tap-highlight-color: transparent;
 }
 
-/* Leaflet dark styling adjustments */
+html.dark body {
+  background-color: #0a0f1e;
+  background-image:
+    radial-gradient(circle at 82% 8%, rgba(236, 72, 153, 0.1), transparent 40%),
+    radial-gradient(circle at 12% 78%, rgba(219, 39, 119, 0.06), transparent 44%);
+  color: #f1f5f9;
+}
+
+.sakura-pill-nav {
+  background: linear-gradient(90deg, #ffffff 0%, #fff0f6 65%, #ffe4ef 100%);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1), 0 0 0 1px rgba(236, 72, 153, 0.22) inset;
+}
+
+html.dark .sakura-pill-nav {
+  background: linear-gradient(90deg, #ffeaf2 0%, #fbd5e7 55%, #f9b8d7 100%);
+  box-shadow: 0 8px 24px rgba(8, 12, 24, 0.45), 0 0 0 1px rgba(255, 255, 255, 0.45) inset;
+}
+
+.sakura-ribbon {
+  background: linear-gradient(90deg, #831843 0%, #be185d 50%, #831843 100%);
+}
+
+html.dark .sakura-ribbon {
+  background: linear-gradient(90deg, #160c1f 0%, #6d1542 24%, #be185d 50%, #6d1542 76%, #160c1f 100%);
+}
+
+.sakura-card {
+  background: #ffffff;
+  border: 1px solid rgba(15, 23, 42, 0.1);
+  box-shadow: 0 8px 24px rgba(15, 23, 42, 0.06);
+}
+
+.sakura-card:hover {
+  border-color: rgba(219, 39, 119, 0.35);
+}
+
+html.dark .sakura-card {
+  background: rgba(17, 25, 45, 0.9);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: 0 10px 26px rgba(4, 7, 17, 0.38);
+}
+
+html.dark .sakura-card:hover {
+  border-color: rgba(244, 114, 182, 0.34);
+}
+
+@keyframes sakura-blink {
+  0%, 49% { opacity: 1; }
+  50%, 100% { opacity: 0; }
+}
+
+.sakura-cursor {
+  animation: sakura-blink 1s infinite;
+}
+
+/* Prevent iOS Safari auto-zoom when tapping form controls on phones */
+@media (max-width: 767px) {
+  input:not([type='checkbox']):not([type='radio']):not([type='file']),
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Leaflet adaptive Day / Night styling */
 .leaflet-container {
-  background: #0d1117;
-  font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  background: #e2e8f0;
+  font-family: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+html.dark .leaflet-container {
+  background: #0b1122;
+}
+
+html.dark .leaflet-tile-pane {
+  filter: invert(100%) hue-rotate(198deg) brightness(88%) contrast(94%) saturate(65%);
 }
 
 .leaflet-popup-content-wrapper,
 .leaflet-popup-tip {
-  background: #131922 !important;
-  color: #f1f5f9 !important;
-  border: 1px solid #26303d;
+  background: #ffffff !important;
+  color: #0f172a !important;
+  border: 1px solid #cbd5e1;
   border-radius: 0.75rem !important;
-  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.55) !important;
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16) !important;
+}
+
+html.dark .leaflet-popup-content-wrapper,
+html.dark .leaflet-popup-tip {
+  background: #121a2f !important;
+  color: #f1f5f9 !important;
+  border: 1px solid rgba(244, 114, 182, 0.25);
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.6) !important;
 }
 
 .leaflet-popup-close-button {
-  color: #94a3b8 !important;
+  color: #475569 !important;
+}
+
+html.dark .leaflet-popup-close-button {
+  color: #f9a8d4 !important;
 }
 
 /* Google Maps InfoWindow dark styling adjustments */
@@ -60,12 +157,18 @@ body {
   height: 6px;
 }
 ::-webkit-scrollbar-track {
-  background: #0d1117;
+  background: #e2e8f0;
+}
+html.dark ::-webkit-scrollbar-track {
+  background: #0a0f1e;
 }
 ::-webkit-scrollbar-thumb {
-  background: #273140;
+  background: #94a3b8;
   border-radius: 3px;
 }
+html.dark ::-webkit-scrollbar-thumb {
+  background: #2c3858;
+}
 ::-webkit-scrollbar-thumb:hover {
-  background: #38465a;
+  background: #ec4899;
 }

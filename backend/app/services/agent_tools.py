@@ -1,5 +1,5 @@
 """
-Tool Registry and Concrete Tools for the RouteIQ Hazard Intelligence Agent.
+Tool Registry and Concrete Tools for the Aegis Hazard Intelligence Agent.
 
 Each tool performs real database queries, spatial calculations, OpenCV/YOLO vision
 inference, risk scoring, or volunteer workload matching and returns a structured

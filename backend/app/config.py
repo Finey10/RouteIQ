@@ -5,15 +5,15 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
 class Settings(BaseSettings):
-    app_name: str = "RouteIQ API"
+    app_name: str = "Aegis API"
     app_version: str = "1.0.0"
     environment: str = "development"
 
     # Database: PostgreSQL recommended in production; defaults to local SQLite for zero-config MVP dev/test
-    database_url: str = "sqlite:///./routeiq.db"
+    database_url: str = "sqlite:///./aegis.db"
 
     # JWT Security
-    jwt_secret_key: str = "dev-only-change-in-production-routeiq-secret-key"
+    jwt_secret_key: str = "dev-only-change-in-production-aegis-secret-key"
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 720
 
@@ -26,12 +26,16 @@ class Settings(BaseSettings):
 
     # AI Model Configuration (optional custom pothole-trained YOLOv8 weights)
     yolo_model_path: str = ""
+    yolo_model_url: str = ""
     ai_confidence_threshold: float = 0.25
+
+    # External Bot / Dashcam Webhook Secret (optional; if set, requires X-Webhook-Secret header)
+    webhook_secret: str = ""
 
     # External OSM / OSRM endpoints
     osrm_base_url: str = "https://router.project-osrm.org"
     overpass_api_url: str = "https://overpass-api.de/api/interpreter"
-    osm_user_agent: str = "RouteIQ-RoadSafetyPlatform/1.0"
+    osm_user_agent: str = "Aegis-RoadSafetyPlatform/1.0"
 
     # Browserless managed browsers (Playwright workflows); token comes from BROWSERLESS_TOKEN
     browserless_token: str = ""

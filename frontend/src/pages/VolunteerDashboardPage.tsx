@@ -89,15 +89,15 @@ export const VolunteerDashboardPage: React.FC = () => {
     return (
       <Layout>
         <div className="max-w-xl mx-auto px-4 py-16 text-center space-y-4">
-          <Wrench className="w-10 h-10 text-amber-400 mx-auto" />
-          <h1 className="text-xl font-bold text-white">Volunteer Field Dashboard</h1>
-          <p className="text-sm text-slate-400">
+          <Wrench className="w-10 h-10 text-amber-600 dark:text-amber-400 mx-auto" />
+          <h1 className="text-xl font-bold text-slate-900 dark:text-white">Volunteer Field Dashboard</h1>
+          <p className="text-sm text-slate-600 dark:text-slate-400">
             Sign in with a Volunteer, NGO Coordinator, or Admin account to inspect assigned tasks
             and submit repair evidence.
           </p>
           <Link
             to="/auth"
-            className="inline-block px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold"
+            className="inline-block px-5 py-2.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-sm font-semibold"
           >
             Sign In / Switch to Volunteer Demo
           </Link>
@@ -110,25 +110,25 @@ export const VolunteerDashboardPage: React.FC = () => {
     <Layout>
       <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
         <div>
-          <h1 className="text-2xl font-bold text-white flex items-center gap-2">
-            <Wrench className="w-6 h-6 text-amber-400" />
+          <h1 className="text-2xl font-bold text-slate-900 dark:text-white flex items-center gap-2">
+            <Wrench className="w-6 h-6 text-amber-600 dark:text-amber-400" />
             Volunteer Field Operations
           </h1>
-          <p className="text-sm text-slate-400 mt-1">
+          <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
             Inspect assigned hazards, update field repair status, and upload completion evidence.
           </p>
         </div>
 
         {error && (
-          <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300">
+          <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-700 dark:text-red-300">
             {error}
           </div>
         )}
 
         {loading ? (
-          <div className="text-sm text-slate-400">Loading tasks...</div>
+          <div className="text-sm text-slate-600 dark:text-slate-400">Loading tasks...</div>
         ) : tasks.length === 0 ? (
-          <div className="rounded-2xl border border-slate-800 bg-[#131922] p-8 text-center text-sm text-slate-400">
+          <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-8 text-center text-sm text-slate-600 dark:text-slate-400">
             No hazards are currently assigned to your volunteer queue.
           </div>
         ) : (
@@ -142,19 +142,19 @@ export const VolunteerDashboardPage: React.FC = () => {
               return (
                 <div
                   key={assignment.id}
-                  className="rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-4"
+                  className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-5 space-y-4"
                 >
                   <div className="flex flex-wrap items-start justify-between gap-4">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="text-base font-bold text-white">
+                        <span className="text-base font-bold text-slate-900 dark:text-white">
                           {CATEGORY_LABELS[hazard.hazard_type]} — {hazard.location_name}
                         </span>
-                        <span className="text-[11px] px-2 py-0.5 rounded bg-sky-500/15 text-sky-300 border border-sky-500/30">
+                        <span className="text-[11px] px-2 py-0.5 rounded bg-pink-500/15 text-pink-700 dark:text-pink-300 border border-pink-500/30">
                           {formatStatusLabel(hazard.repair_status)}
                         </span>
                       </div>
-                      <div className="flex items-center gap-2 text-xs text-slate-400 mt-1">
+                      <div className="flex items-center gap-2 text-xs text-slate-600 dark:text-slate-400 mt-1">
                         <MapPin className="w-3.5 h-3.5" />
                         {hazard.area_name} • Assigned to{' '}
                         {assignment.volunteer_name || `Volunteer #${assignment.volunteer_id}`}
@@ -162,15 +162,15 @@ export const VolunteerDashboardPage: React.FC = () => {
                     </div>
                     <Link
                       to={`/hazards/${hazard.id}`}
-                      className="text-xs font-medium text-sky-400 hover:underline"
+                      className="text-xs font-medium text-pink-600 dark:text-pink-400 hover:underline"
                     >
                       View Hazard #{hazard.id} →
                     </Link>
                   </div>
 
                   {assignment.inspection_notes && (
-                    <div className="p-3 rounded-xl bg-[#0d1117] border border-slate-800 text-xs text-slate-300">
-                      <span className="font-semibold text-slate-200">Coordinator Briefing: </span>
+                    <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800 text-xs text-slate-700 dark:text-slate-300">
+                      <span className="font-semibold text-slate-800 dark:text-slate-200">Coordinator Briefing: </span>
                       {assignment.inspection_notes}
                     </div>
                   )}
@@ -184,7 +184,7 @@ export const VolunteerDashboardPage: React.FC = () => {
                         onChange={(e) =>
                           setNotesByHazard((prev) => ({ ...prev, [hazard.id]: e.target.value }))
                         }
-                        className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-xs text-white"
+                        className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                       />
                       <div className="flex flex-wrap items-center gap-3">
                         {hazard.repair_status === 'INSPECTION_ASSIGNED' && (
@@ -196,7 +196,7 @@ export const VolunteerDashboardPage: React.FC = () => {
                             Mark Repair In Progress
                           </button>
                         )}
-                        <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200 cursor-pointer">
+                        <label className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs text-slate-800 dark:text-slate-200 cursor-pointer">
                           <Upload className="w-3.5 h-3.5" />
                           {imageByHazard[hazard.id] ? 'Photo Attached' : 'Attach Repair Photo'}
                           <input
@@ -219,7 +219,7 @@ export const VolunteerDashboardPage: React.FC = () => {
                       </div>
                     </div>
                   ) : (
-                    <div className="flex items-center gap-2 text-xs text-emerald-400 font-medium">
+                    <div className="flex items-center gap-2 text-xs text-emerald-600 dark:text-emerald-400 font-medium">
                       <CheckCircle2 className="w-4 h-4" />
                       Evidence submitted ({formatStatusLabel(hazard.repair_status)})
                     </div>

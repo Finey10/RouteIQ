@@ -8,7 +8,11 @@ import {
   useJsApiLoader,
 } from '@react-google-maps/api';
 import type { AccidentZone, HazardReport, RoadSegment, RouteAlternative } from '../types';
-import { createHazardDataUri, userLocationDataUri } from '../utils/hazardStyles';
+import {
+  createHazardDataUri,
+  simulatedRiderDataUri,
+  userLocationDataUri,
+} from '../utils/hazardStyles';
 import {
   HazardPopupContent,
   RoutePopupContent,
@@ -25,6 +29,7 @@ export interface GoogleRouteMapProps {
   selectedRouteIndex: number;
   onSelectRoute?: (index: number) => void;
   userPosition?: [number, number] | null;
+  simulatedRiderPosition?: [number, number] | null;
   pickMode: boolean;
   pickedPoint?: [number, number] | null;
   onMapPick?: (lat: number, lng: number) => void;
@@ -39,6 +44,7 @@ type ActiveInfo =
   | { kind: 'zone'; zone: AccidentZone; position: google.maps.LatLngLiteral }
   | { kind: 'route'; route: RouteAlternative; position: google.maps.LatLngLiteral }
   | { kind: 'user'; position: google.maps.LatLngLiteral }
+  | { kind: 'rider'; position: google.maps.LatLngLiteral }
   | { kind: 'picked'; position: google.maps.LatLngLiteral };
 
 const DARK_MAP_STYLES: google.maps.MapTypeStyle[] = [
@@ -136,6 +142,7 @@ export const GoogleRouteMap: React.FC<GoogleRouteMapProps> = ({
   selectedRouteIndex,
   onSelectRoute,
   userPosition,
+  simulatedRiderPosition,
   pickMode,
   pickedPoint,
   onMapPick,
@@ -363,6 +370,25 @@ export const GoogleRouteMap: React.FC<GoogleRouteMapProps> = ({
         />
       )}
 
+      {/* Simulated Ride Marker */}
+      {simulatedRiderPosition && (
+        <MarkerF
+          position={toLatLng(simulatedRiderPosition)}
+          icon={{
+            url: simulatedRiderDataUri,
+            scaledSize: hazardIconSize,
+            anchor: hazardIconAnchor,
+          }}
+          zIndex={45}
+          onClick={() =>
+            setActiveInfo({
+              kind: 'rider',
+              position: toLatLng(simulatedRiderPosition),
+            })
+          }
+        />
+      )}
+
       {/* Picked Coordinate Pin */}
       {pickedPoint && (
         <MarkerF
@@ -394,10 +420,13 @@ export const GoogleRouteMap: React.FC<GoogleRouteMapProps> = ({
             {activeInfo.kind === 'zone' && <ZonePopupContent zone={activeInfo.zone} />}
             {activeInfo.kind === 'route' && <RoutePopupContent route={activeInfo.route} />}
             {activeInfo.kind === 'user' && (
-              <div className="text-xs text-slate-100">Your current location</div>
+              <div className="text-xs text-slate-900 dark:text-slate-100">Your current location</div>
+            )}
+            {activeInfo.kind === 'rider' && (
+              <div className="text-xs text-slate-900 dark:text-slate-100">Simulated Rider Position</div>
             )}
             {activeInfo.kind === 'picked' && pickedPoint && (
-              <div className="text-xs text-slate-100">
+              <div className="text-xs text-slate-900 dark:text-slate-100">
                 Selected Pin: {pickedPoint[0].toFixed(5)}, {pickedPoint[1].toFixed(5)}
               </div>
             )}

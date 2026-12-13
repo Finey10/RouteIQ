@@ -12,22 +12,22 @@ export const CATEGORY_LABELS: Record<HazardCategory, string> = {
 export const SEVERITY_COLORS: Record<SeverityLevel, { hex: string; badge: string; label: string }> = {
   CRITICAL: {
     hex: '#ef4444',
-    badge: 'bg-red-500/15 text-red-400 border-red-500/30',
+    badge: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-300 dark:border-red-500/30',
     label: 'Critical Risk',
   },
   HIGH: {
     hex: '#ef4444',
-    badge: 'bg-red-500/15 text-red-400 border-red-500/30',
+    badge: 'bg-red-100 dark:bg-red-500/15 text-red-700 dark:text-red-400 border-red-300 dark:border-red-500/30',
     label: 'High Risk',
   },
   MEDIUM: {
     hex: '#f97316',
-    badge: 'bg-orange-500/15 text-orange-400 border-orange-500/30',
+    badge: 'bg-orange-100 dark:bg-orange-500/15 text-orange-700 dark:text-orange-400 border-orange-300 dark:border-orange-500/30',
     label: 'Medium Risk',
   },
   LOW: {
     hex: '#eab308',
-    badge: 'bg-yellow-500/15 text-yellow-300 border-yellow-500/30',
+    badge: 'bg-amber-100 dark:bg-yellow-500/15 text-amber-800 dark:text-yellow-300 border-amber-300 dark:border-yellow-500/30',
     label: 'Caution',
   },
 };
@@ -102,7 +102,7 @@ export function createHazardDivIcon(category: HazardCategory, severity: Severity
   )}</div>`;
   return L.divIcon({
     html,
-    className: 'routeiq-hazard-marker',
+    className: 'aegis-hazard-marker',
     iconSize: [32, 32],
     iconAnchor: [16, 16],
     popupAnchor: [0, -16],
@@ -118,7 +118,21 @@ export const userLocationDataUri = `data:image/svg+xml;charset=UTF-8,${encodeURI
 
 export const userLocationIcon = L.divIcon({
   html: `<div style="width:28px;height:28px;">${userLocationMarkerSvg}</div>`,
-  className: 'routeiq-user-marker',
+  className: 'aegis-user-marker',
   iconSize: [28, 28],
   iconAnchor: [14, 14],
+});
+
+export const simulatedRiderMarkerSvg =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14" fill="rgba(245,158,11,0.35)"/><circle cx="16" cy="16" r="8.5" fill="#f59e0b" stroke="#ffffff" stroke-width="2.5"/></svg>';
+
+export const simulatedRiderDataUri = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
+  simulatedRiderMarkerSvg
+)}`;
+
+export const simulatedRiderIcon = L.divIcon({
+  html: `<div style="width:32px;height:32px;">${simulatedRiderMarkerSvg}</div>`,
+  className: 'aegis-rider-marker',
+  iconSize: [32, 32],
+  iconAnchor: [16, 16],
 });

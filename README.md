@@ -1,9 +1,9 @@
-# RouteIQ — AI-Powered Road Intelligence & Safety Navigation Platform
+# Aegis — AI-Powered Road Intelligence & Safety Navigation Platform
 
 **Tagline:** *Know the road before you ride.*  
 **Team:** C#Coda (Vanlallawmsanga,Mrinal Kumar, Deborah Lalnuntluangi, Ruth Vanlalruati)
 
-RouteIQ helps commuters identify dangerous road conditions (potholes, unmarked speed breakers, waterlogging, damaged road surfaces, and illustrative accident-prone zones) before reaching them, while enabling NGOs and volunteers to verify, assign, track, and resolve repairs.
+Aegis helps commuters identify dangerous road conditions (potholes, unmarked speed breakers, waterlogging, damaged road surfaces, and illustrative accident-prone zones) before reaching them, while enabling NGOs and volunteers to verify, assign, track, and resolve repairs.
 
 ---
 
@@ -66,7 +66,7 @@ RouteIQ helps commuters identify dangerous road conditions (potholes, unmarked s
 ### Prerequisites
 - Python 3.11+
 - Node.js 20+ & npm
-- Optional: PostgreSQL 16 (via Docker or local install; defaults to local SQLite `routeiq.db` for zero-config MVP dev)
+- Optional: PostgreSQL 16 (via Docker or local install; defaults to local SQLite `aegis.db` for zero-config MVP dev)
 
 ### 1. Backend Setup
 ```bash
@@ -99,11 +99,11 @@ python scripts/browserless_example.py
 
 The example prints the title of `https://example.com/` from the remote browser. The connection URL is `<BROWSERLESS_BASE_URL>/chromium/playwright?token=...`; `BROWSERLESS_BASE_URL` defaults to `wss://production-sfo.browserless.io`, and `production-lon` or `production-ams` work for Europe. Playwright's native protocol needs your local Playwright version to match the Browserless server, so keep `playwright` in `requirements.txt` current. The URL builder and `browserless_page()` live in `backend/app/services/browserless.py`, so other Playwright workflows can reuse them.
 ### Demo Mode Credentials (Pre-Seeded in Bengaluru)
-Use the 1-click Demo Switcher at `/auth` or sign in manually (password for all demo accounts: `RouteIQ@123`):
-- **Commuter:** `commuter@routeiq.demo`
-- **Volunteer:** `volunteer@routeiq.demo`
-- **NGO Coordinator:** `ngo@routeiq.demo`
-- **Administrator:** `admin@routeiq.demo`
+Use the 1-click Demo Switcher at `/auth` or sign in manually (password for all demo accounts: `Aegis@123`):
+- **Commuter:** `commuter@aegis.demo`
+- **Volunteer:** `volunteer@aegis.demo`
+- **NGO Coordinator:** `ngo@aegis.demo`
+- **Administrator:** `admin@aegis.demo`
 
 ---
 
@@ -147,8 +147,27 @@ npm run build
 
 ---
 
-## Deployment (Vercel + Render + PostgreSQL/Supabase)
+## Deployment
 
-1. **Database:** Provision PostgreSQL (e.g. Supabase or Render Managed PostgreSQL), copy the connection string as `DATABASE_URL=postgresql+psycopg2://...`, and run `alembic upgrade head`.
-2. **Backend (Render / Docker):** Deploy `backend/` using `backend/Dockerfile` or start command `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `JWT_SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS` (your Vercel URL), and optional `YOLO_MODEL_PATH`.
-3. **Frontend (Vercel):** Deploy `frontend/` with build command `npm run build` and output directory `dist` (SPA rewrites configured in `frontend/vercel.json`). Set `VITE_API_BASE_URL=https://<your-render-backend>/api`.
+### Option A: Single-Service Render Deployment (No Docker, No Vercel Needed)
+FastAPI automatically serves the built React PWA from `frontend/dist` alongside `/api/*` and `/uploads/*` on one HTTPS URL, which is ideal for phone testing (HTTPS is required for mobile GPS and PWA install).
+
+1. Connect `https://github.com/Finey10/RouteIQ` to Render as a **Blueprint** (`render.yaml`) or a single **Web Service** (`Python 3` runtime, root directory `.`):
+   - **Build Command:**
+     ```bash
+     cd frontend && npm ci && npm run build && cd ../backend && pip install -r requirements-render.txt
+     ```
+   - **Start Command:**
+     ```bash
+     cd backend && alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT
+     ```
+2. Set environment variables on Render:
+   - `JWT_SECRET_KEY`: random secret string
+   - `DEMO_MODE`: `true`
+   - `DATABASE_URL`: optional Render PostgreSQL / Supabase connection string (defaults to SQLite for quick hackathon demos; note Render free-tier disk resets on redeploy unless external PostgreSQL is attached)
+3. Once deployed, open `https://<your-app>.onrender.com/map` on any phone (or add it to your home screen as a PWA).
+
+### Option B: Separate Vercel (Frontend) + Render/Docker (Backend)
+1. **Database:** Provision PostgreSQL (e.g. Supabase or Render Managed PostgreSQL), set `DATABASE_URL=postgresql+psycopg2://...`, and run `alembic upgrade head`.
+2. **Backend (Render / Docker):** Deploy `backend/` using `backend/Dockerfile` or `alembic upgrade head && uvicorn app.main:app --host 0.0.0.0 --port $PORT`. Set `JWT_SECRET_KEY`, `DATABASE_URL`, `CORS_ORIGINS` (your Vercel URL), and optional `YOLO_MODEL_PATH`.
+3. **Frontend (Vercel):** Deploy `frontend/` (`npm run build`, output `dist`, SPA rewrites in `frontend/vercel.json`) with `VITE_API_BASE_URL=https://<your-render-backend>/api`.

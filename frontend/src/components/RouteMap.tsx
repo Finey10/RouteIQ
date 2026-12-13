@@ -11,7 +11,11 @@ import {
 } from 'react-leaflet';
 import { Layers, LocateFixed, Map as MapIcon } from 'lucide-react';
 import type { AccidentZone, HazardReport, RoadSegment, RouteAlternative } from '../types';
-import { createHazardDivIcon, userLocationIcon } from '../utils/hazardStyles';
+import {
+  createHazardDivIcon,
+  simulatedRiderIcon,
+  userLocationIcon,
+} from '../utils/hazardStyles';
 import { GoogleRouteMap } from './GoogleRouteMap';
 import {
   HazardPopupContent,
@@ -92,6 +96,7 @@ interface RouteMapProps {
   selectedRouteIndex?: number;
   onSelectRoute?: (index: number) => void;
   userPosition?: [number, number] | null;
+  simulatedRiderPosition?: [number, number] | null;
   onLocateMe?: () => void;
   pickMode?: boolean;
   pickedPoint?: [number, number] | null;
@@ -136,6 +141,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   selectedRouteIndex = 0,
   onSelectRoute,
   userPosition,
+  simulatedRiderPosition,
   onLocateMe,
   pickMode = false,
   pickedPoint,
@@ -144,7 +150,9 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   zoom = 13,
   showLegend = true,
 }) => {
-  const [legendOpen, setLegendOpen] = useState(true);
+  const [legendOpen, setLegendOpen] = useState(() =>
+    typeof window !== 'undefined' ? window.innerWidth >= 768 : true
+  );
   const [provider, setProvider] = useState<MapProvider>(getDefaultProvider);
   const [fallbackReason, setFallbackReason] = useState<string | null>(null);
 
@@ -185,6 +193,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
           selectedRouteIndex={selectedRouteIndex}
           onSelectRoute={onSelectRoute}
           userPosition={userPosition}
+          simulatedRiderPosition={simulatedRiderPosition}
           pickMode={pickMode}
           pickedPoint={pickedPoint}
           onMapPick={onMapPick}
@@ -299,6 +308,13 @@ export const RouteMap: React.FC<RouteMapProps> = ({
             </Marker>
           )}
 
+          {/* Simulated Ride Marker */}
+          {simulatedRiderPosition && (
+            <Marker position={simulatedRiderPosition} icon={simulatedRiderIcon}>
+              <Popup>Simulated Rider Position</Popup>
+            </Marker>
+          )}
+
           {/* Picked Coordinate Pin */}
           {pickedPoint && (
             <Marker position={pickedPoint} icon={userLocationIcon}>
@@ -312,8 +328,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
 
       {/* Map Style / Provider Switcher */}
       {availableOptions.length > 1 && (
-        <div className="absolute top-3 right-3 z-40 flex items-center gap-1 rounded-xl bg-[#131922]/95 border border-slate-700/80 p-1 shadow-lg backdrop-blur text-[11px]">
-          <MapIcon className="w-3.5 h-3.5 text-sky-400 ml-1.5 mr-0.5" />
+        <div className="absolute top-3 right-16 md:right-3 z-40 flex items-center gap-1 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-slate-300 dark:border-slate-700/80 p-1 shadow-lg backdrop-blur text-[11px]">
+          <MapIcon className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 ml-1.5 mr-0.5" />
           {availableOptions.map((opt) => (
             <button
               key={opt.id}
@@ -321,8 +337,8 @@ export const RouteMap: React.FC<RouteMapProps> = ({
               onClick={() => setProvider(opt.id)}
               className={`px-2 py-1 rounded-lg font-medium transition-colors ${
                 provider === opt.id
-                  ? 'bg-sky-600 text-white'
-                  : 'text-slate-300 hover:text-white'
+                  ? 'bg-pink-600 text-white'
+                  : 'text-slate-700 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'
               }`}
             >
               {opt.label}
@@ -333,12 +349,12 @@ export const RouteMap: React.FC<RouteMapProps> = ({
 
       {/* Fallback Notice */}
       {fallbackReason && (
-        <div className="absolute top-14 right-3 z-30 max-w-xs flex items-center gap-2 rounded-xl bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 text-[11px] text-amber-200 shadow-lg backdrop-blur">
+        <div className="absolute top-14 right-3 z-40 max-w-xs flex items-center gap-2 rounded-xl bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 text-[11px] text-amber-800 dark:text-amber-200 shadow-lg backdrop-blur">
           <span>{fallbackReason}</span>
           <button
             type="button"
             onClick={() => setFallbackReason(null)}
-            className="text-amber-300 hover:text-white font-semibold"
+            className="text-amber-700 dark:text-amber-300 hover:text-slate-900 dark:hover:text-white font-semibold"
           >
             ×
           </button>
@@ -350,38 +366,38 @@ export const RouteMap: React.FC<RouteMapProps> = ({
         <button
           onClick={onLocateMe}
           title="Center on my GPS location"
-          className="absolute bottom-24 right-3 z-30 p-2.5 rounded-xl bg-[#131922]/95 border border-slate-700 text-slate-200 hover:bg-slate-800 shadow-lg transition-colors"
+          className="absolute top-3 right-3 md:top-auto md:bottom-24 z-30 min-w-[44px] min-h-[44px] p-2.5 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:bg-slate-100 dark:hover:bg-slate-800 shadow-lg transition-colors flex items-center justify-center"
         >
-          <LocateFixed className="w-4 h-4 text-sky-400" />
+          <LocateFixed className="w-4 h-4 text-pink-600 dark:text-pink-400" />
         </button>
       )}
 
       {/* Map Legend */}
       {showLegend && (
-        <div className="absolute bottom-4 right-3 z-30">
+        <div className="absolute top-16 right-3 md:top-auto md:bottom-4 z-30">
           {!legendOpen ? (
             <button
               onClick={() => setLegendOpen(true)}
-              className="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-[#131922]/95 border border-slate-700 text-xs font-medium text-slate-200 shadow-lg"
+              className="flex items-center gap-1.5 min-h-[40px] px-3 py-2 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-slate-300 dark:border-slate-700 text-xs font-medium text-slate-800 dark:text-slate-200 shadow-lg"
             >
-              <Layers className="w-3.5 h-3.5 text-sky-400" />
-              Map Legend
+              <Layers className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400" />
+              Legend
             </button>
           ) : (
-            <div className="w-60 rounded-xl bg-[#131922]/95 border border-slate-700/90 p-3 shadow-xl text-[11px] space-y-2 backdrop-blur">
+            <div className="w-60 rounded-xl bg-white/95 dark:bg-[#121a2f]/95 border border-slate-300/90 dark:border-slate-700/90 p-3 shadow-xl text-[11px] space-y-2 backdrop-blur">
               <div className="flex items-center justify-between">
-                <span className="font-semibold text-slate-200 flex items-center gap-1.5">
-                  <Layers className="w-3.5 h-3.5 text-sky-400" />
+                <span className="font-semibold text-slate-800 dark:text-slate-200 flex items-center gap-1.5">
+                  <Layers className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400" />
                   Hazard & Map Legend
                 </span>
                 <button
                   onClick={() => setLegendOpen(false)}
-                  className="text-slate-400 hover:text-white text-xs"
+                  className="text-slate-600 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white text-xs"
                 >
                   Hide
                 </button>
               </div>
-              <div className="grid grid-cols-2 gap-1.5 text-slate-300">
+              <div className="grid grid-cols-2 gap-1.5 text-slate-700 dark:text-slate-300">
                 <div className="flex items-center gap-1.5">
                   <span className="w-2.5 h-2.5 rounded-full bg-red-500 inline-block" />
                   High / Critical
@@ -399,7 +415,7 @@ export const RouteMap: React.FC<RouteMapProps> = ({
                   Resolved
                 </div>
               </div>
-              <div className="border-t border-slate-800 pt-1.5 space-y-1 text-slate-400">
+              <div className="border-t border-slate-200 dark:border-slate-800 pt-1.5 space-y-1 text-slate-600 dark:text-slate-400">
                 <div className="flex items-center gap-1.5">
                   <span className="w-4 h-1 bg-sky-400 inline-block rounded" />
                   Selected Route (OSRM/OSM)
