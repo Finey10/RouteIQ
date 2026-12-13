@@ -156,7 +156,7 @@ export const LandingPage: React.FC = () => {
     <Layout>
       <div className="overflow-x-hidden">
         {/* 1. Hero Section with Hyperspeed Highway Background */}
-        <section className="relative w-full min-h-[600px] overflow-hidden flex items-center">
+        <section className="relative w-full min-h-[600px] overflow-hidden flex items-center dark:bg-[#05070f]">
           {/* Interactive Hyperspeed Background Layer */}
           <div className="absolute inset-0 z-0 pointer-events-none">
             <Hyperspeed
@@ -185,13 +185,13 @@ export const LandingPage: React.FC = () => {
               roadColor="#08080a"
               lineColor="#25252d"
             />
-            {/* Adaptive Day/Night scrim so hero copy stays crisp over motion */}
-            <div className="absolute inset-0 bg-[#f4f6fb]/75 dark:bg-gradient-to-b dark:from-[#0a0f1e]/35 dark:via-[#0a0f1e]/25 dark:to-[#0a0f1e]/90" />
+            {/* Minimal edge fade so Hyperspeed stays vivid across the hero */}
+            <div className="absolute inset-0 bg-[#f4f6fb]/25 dark:bg-gradient-to-b dark:from-transparent dark:via-transparent dark:to-[#0a0f1e]/85" />
           </div>
 
           <div className="relative z-10 w-full max-w-6xl mx-auto px-4 sm:px-6 pt-8 sm:pt-12 pb-12">
             <div className="grid lg:grid-cols-12 gap-10 items-center">
-            <div className="lg:col-span-6 space-y-5">
+            <div className="lg:col-span-6 space-y-5 rounded-2xl p-6 sm:p-7 bg-white/80 dark:bg-[#0a0f1e]/45 backdrop-blur-md border border-slate-200/80 dark:border-white/10 shadow-xl">
               <div className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.2em] text-pink-700 dark:text-pink-300">
                 <span className="w-1.5 h-1.5 rounded-full bg-pink-500 animate-pulse" />
                 Bengaluru Road Safety · Live Map

@@ -45,12 +45,10 @@ const DISTORTION_GLSL = `
   uniform float uSpeed;
 
   vec3 getDistortion(float progress) {
-    float freqX = 0.024;
-    float freqY = 0.016;
-    float waveX = sin(progress * 6.28318 * 1.4 + uTime * 0.45) * 14.0
-                + cos(progress * 6.28318 * 0.7 - uTime * 0.25) * 8.0;
-    float waveY = sin(progress * 6.28318 * 1.1 + uTime * 0.35) * 2.8;
-    return vec3(waveX * uCurveAmp, waveY * uCurveAmp, 0.0) * pow(progress, 1.35);
+    float waveX = sin(progress * 6.28318 * 1.35 + uTime * 0.48) * 16.0
+                + cos(progress * 6.28318 * 0.7 - uTime * 0.28) * 9.0;
+    float waveY = sin(progress * 6.28318 * 1.05 + uTime * 0.35) * 3.6;
+    return vec3(waveX * uCurveAmp, waveY * uCurveAmp, 0.0) * pow(progress, 1.12);
   }
 `;
 
@@ -231,8 +229,8 @@ export const Hyperspeed: React.FC<HyperspeedProps> = ({
       0.1,
       1000
     );
-    camera.position.set(0, 4.8, 0);
-    camera.lookAt(0, 2.2, -80);
+    camera.position.set(0, 3.6, 2);
+    camera.lookAt(0, 1.8, -60);
 
     const sharedUniforms = {
       uTime: { value: 0 },
@@ -301,12 +299,12 @@ export const Hyperspeed: React.FC<HyperspeedProps> = ({
           float shoulderLine = step(0.97, lanePos) + step(lanePos, 0.03);
 
           // Subtle asphalt reflection highlight along center of each carriageway
-          float sheen = uReflections * 0.14 * exp(-pow((lanePos - 0.5) * 3.0, 2.0));
-          vec3 color = mix(uRoadColor, uLineColor, clamp(laneLine + shoulderLine * 0.8, 0.0, 1.0));
-          color += vec3(0.85, 0.34, 0.75) * sheen * (1.0 - vProgress);
+          float sheen = uReflections * 0.26 * exp(-pow((lanePos - 0.5) * 2.6, 2.0));
+          vec3 color = mix(uRoadColor, uLineColor, clamp(laneLine + shoulderLine * 0.9, 0.0, 1.0));
+          color += vec3(0.92, 0.36, 0.82) * sheen * (1.0 - vProgress * 0.75);
 
-          float fade = smoothstep(1.0, 0.15, vProgress);
-          float alpha = clamp(uRoadOpacity + laneLine * 0.55 + shoulderLine * 0.45 + sheen, 0.0, 0.9) * fade;
+          float fade = smoothstep(1.0, 0.1, vProgress);
+          float alpha = clamp(uRoadOpacity + laneLine * 0.78 + shoulderLine * 0.65 + sheen, 0.0, 0.95) * fade;
           gl_FragColor = vec4(color, alpha);
         }
       `,
@@ -321,7 +319,7 @@ export const Hyperspeed: React.FC<HyperspeedProps> = ({
       direction: 1 | -1,
       xSign: 1 | -1
     ): THREE.InstancedMesh {
-      const baseGeo = new THREE.BoxGeometry(0.18 * lightSize, 0.14 * lightSize, 12 * trailLength);
+      const baseGeo = new THREE.BoxGeometry(0.34 * lightSize, 0.24 * lightSize, 18 * trailLength);
       const laneW = roadWidth / Math.max(lanes, 1);
 
       const offsets = new Float32Array(count * 3); // x, y, initialZ
@@ -368,7 +366,7 @@ export const Hyperspeed: React.FC<HyperspeedProps> = ({
 
           void main() {
             vColor = aColor;
-            vUvZ = (position.z / ${Math.max(12 * trailLength, 0.1).toFixed(2)}) + 0.5;
+            vUvZ = (position.z / ${Math.max(18 * trailLength, 0.1).toFixed(2)}) + 0.5;
             float zPos = mod(aOffset.z + uTime * aSpeed * 42.0, -${ROAD_LENGTH.toFixed(1)});
             if (zPos > 0.0) zPos -= ${ROAD_LENGTH.toFixed(1)};
             float worldZ = position.z + zPos;
@@ -386,10 +384,10 @@ export const Hyperspeed: React.FC<HyperspeedProps> = ({
           varying float vProgress;
           varying float vUvZ;
           void main() {
-            float fade = smoothstep(1.0, 0.08, vProgress);
-            float trailFade = smoothstep(0.0, 1.0, vUvZ);
-            float intensity = (0.75 + uGlow * 1.15) * fade * trailFade;
-            gl_FragColor = vec4(vColor * (1.0 + uGlow), clamp(intensity, 0.0, 1.0));
+            float fade = smoothstep(1.0, 0.04, vProgress);
+            float trailFade = smoothstep(0.0, 0.85, vUvZ);
+            float intensity = (1.15 + uGlow * 1.65) * fade * trailFade;
+            gl_FragColor = vec4(vColor * (1.45 + uGlow * 1.5), clamp(intensity, 0.0, 1.0));
           }
         `,
       });
@@ -453,9 +451,9 @@ export const Hyperspeed: React.FC<HyperspeedProps> = ({
         varying float vProgress;
         varying float vHeight;
         void main() {
-          float fade = smoothstep(1.0, 0.1, vProgress);
-          float lamp = smoothstep(0.6, 1.0, vHeight) * 0.65 + 0.18;
-          gl_FragColor = vec4(vColor, fade * lamp * 0.65);
+          float fade = smoothstep(1.0, 0.08, vProgress);
+          float lamp = smoothstep(0.55, 1.0, vHeight) * 0.8 + 0.25;
+          gl_FragColor = vec4(vColor * 1.35, fade * lamp * 0.9);
         }
       `,
     });
@@ -507,7 +505,7 @@ export const Hyperspeed: React.FC<HyperspeedProps> = ({
         varying float vProgress;
         void main() {
           float fade = smoothstep(1.0, 0.05, vProgress);
-          gl_FragColor = vec4(vColor, fade * 0.55);
+          gl_FragColor = vec4(vColor * 1.3, fade * 0.8);
         }
       `,
     });
@@ -540,7 +538,7 @@ export const Hyperspeed: React.FC<HyperspeedProps> = ({
 
       currentSteerX += (targetSteerX - currentSteerX) * 0.06;
       camera.position.x = currentSteerX;
-      camera.lookAt(currentSteerX * 0.4, 2.2, -80);
+      camera.lookAt(currentSteerX * 0.4, 1.8, -60);
 
       glRenderer.render(scene, camera);
       rafId = requestAnimationFrame(animate);
