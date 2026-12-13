@@ -4,6 +4,7 @@ import {
   AlertTriangle,
   Bot,
   Camera,
+  Languages,
   LogIn,
   LogOut,
   Map as MapIcon,
@@ -17,45 +18,48 @@ import {
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LANGUAGE_OPTIONS, type LanguageCode } from '../i18n/translations';
 
 export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean }> = ({
   children,
   fullHeight = false,
 }) => {
   const { user, logout } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const location = useLocation();
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
 
   const navItems = [
-    { to: '/map', label: 'Commuter Map', icon: MapIcon, show: true },
-    { to: '/report', label: 'Report Hazard', icon: AlertTriangle, show: true },
-    { to: '/ai-detect', label: 'AI Detection', icon: Camera, show: true },
+    { to: '/map', label: t.nav.commuterMap, icon: MapIcon, show: true },
+    { to: '/report', label: t.nav.reportHazard, icon: AlertTriangle, show: true },
+    { to: '/ai-detect', label: t.nav.aiDetection, icon: Camera, show: true },
     {
       to: '/volunteer',
-      label: 'Volunteer',
+      label: t.nav.volunteer,
       icon: Wrench,
       show: !user || ['VOLUNTEER', 'NGO_COORDINATOR', 'ADMIN'].includes(user.role),
     },
     {
       to: '/ngo',
-      label: 'NGO Ops',
+      label: t.nav.ngoOps,
       icon: Users,
       show: !user || ['NGO_COORDINATOR', 'ADMIN'].includes(user.role),
     },
     {
       to: '/agent',
-      label: 'Agent AI',
+      label: t.nav.agentAi,
       icon: Bot,
       show: !user || ['VOLUNTEER', 'NGO_COORDINATOR', 'ADMIN'].includes(user.role),
     },
     {
       to: '/admin',
-      label: 'Admin',
+      label: t.nav.admin,
       icon: ShieldCheck,
       show: user?.role === 'ADMIN',
     },
-    { to: '/settings', label: 'Settings', icon: Settings, show: true },
+    { to: '/settings', label: t.nav.settings, icon: Settings, show: true },
   ];
 
   const isActive = (path: string) =>
@@ -73,11 +77,11 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
               <div className="flex items-center gap-2">
                 <span className="font-bold tracking-tight text-white text-base">RouteIQ</span>
                 <span className="text-[10px] font-semibold uppercase tracking-wider px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300 border border-amber-500/30">
-                  Demo Mode
+                  {t.nav.demoMode}
                 </span>
               </div>
               <p className="text-[10px] text-slate-400 leading-none hidden sm:block">
-                Know the road before you ride
+                {t.nav.tagline}
               </p>
             </div>
           </Link>
@@ -107,6 +111,22 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
         </div>
 
         <div className="flex items-center gap-2.5">
+          <div className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg bg-[#131922] border border-slate-700/80">
+            <Languages className="w-3.5 h-3.5 text-sky-400" />
+            <select
+              aria-label={t.nav.languageLabel}
+              value={language}
+              onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+              className="bg-transparent text-xs font-medium text-slate-200 focus:outline-none cursor-pointer"
+            >
+              {LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.code} value={opt.code} className="bg-[#0d1117] text-slate-100">
+                  {opt.nativeLabel}
+                </option>
+              ))}
+            </select>
+          </div>
+
           {user ? (
             <div className="hidden sm:flex items-center gap-2.5">
               <div className="text-right">
@@ -123,7 +143,7 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
                 className="flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border border-slate-700 bg-slate-800/80 hover:bg-slate-700 text-slate-200 transition-colors"
               >
                 <LogOut className="w-3.5 h-3.5" />
-                Sign out
+                {t.nav.signOut}
               </button>
             </div>
           ) : (
@@ -132,7 +152,7 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
               className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold bg-sky-600 hover:bg-sky-500 text-white transition-colors"
             >
               <LogIn className="w-3.5 h-3.5" />
-              Sign in / Demo Roles
+              {t.nav.signInDemo}
             </Link>
           )}
 

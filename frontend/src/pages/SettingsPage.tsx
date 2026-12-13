@@ -1,13 +1,16 @@
 import React, { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Info, Settings as SettingsIcon, Volume2 } from 'lucide-react';
+import { Info, Languages, Settings as SettingsIcon, Volume2 } from 'lucide-react';
 import { api } from '../api/client';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
+import { LANGUAGE_OPTIONS, type LanguageCode } from '../i18n/translations';
 import { voiceAlerts } from '../utils/voice';
 
 export const SettingsPage: React.FC = () => {
   const { user, refreshUser } = useAuth();
+  const { language, setLanguage, t } = useLanguage();
   const [name, setName] = useState(user?.name || '');
   const [city, setCity] = useState(user?.city || 'Bengaluru');
   const [voiceEnabled, setVoiceEnabled] = useState(
@@ -19,7 +22,7 @@ export const SettingsPage: React.FC = () => {
     e.preventDefault();
     voiceAlerts.setEnabled(voiceEnabled);
     if (!user) {
-      setSavedMsg('Voice alert preference updated locally for this browser session.');
+      setSavedMsg(t.settings.savedLocal);
       return;
     }
     try {
@@ -29,7 +32,7 @@ export const SettingsPage: React.FC = () => {
         voice_alerts_enabled: voiceEnabled,
       });
       await refreshUser();
-      setSavedMsg('Profile and voice alert preferences saved.');
+      setSavedMsg(t.settings.savedServer);
     } catch (err) {
       setSavedMsg(err instanceof Error ? err.message : 'Failed to save settings');
     }
@@ -40,7 +43,7 @@ export const SettingsPage: React.FC = () => {
       <div className="max-w-3xl mx-auto px-4 py-8 space-y-6">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <SettingsIcon className="w-6 h-6 text-sky-400" />
-          Profile &amp; Safety Alert Settings
+          {t.settings.pageTitle}
         </h1>
 
         <form
@@ -83,6 +86,29 @@ export const SettingsPage: React.FC = () => {
             </div>
           )}
 
+          <div className="border-t border-slate-800 pt-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <label className="text-sm font-medium text-slate-200 flex items-center gap-2">
+                  <Languages className="w-4 h-4 text-sky-400" />
+                  {t.settings.languageLabel}
+                </label>
+                <p className="text-xs text-slate-400 mt-0.5">{t.settings.languageHelp}</p>
+              </div>
+              <select
+                value={language}
+                onChange={(e) => setLanguage(e.target.value as LanguageCode)}
+                className="px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white"
+              >
+                {LANGUAGE_OPTIONS.map((opt) => (
+                  <option key={opt.code} value={opt.code}>
+                    {opt.nativeLabel} ({opt.label})
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <div className="border-t border-slate-800 pt-4 flex flex-wrap items-center justify-between gap-4">
             <label className="flex items-center gap-2.5 text-sm text-slate-200 cursor-pointer">
               <input
@@ -91,19 +117,19 @@ export const SettingsPage: React.FC = () => {
                 onChange={(e) => setVoiceEnabled(e.target.checked)}
                 className="rounded border-slate-700"
               />
-              Enable browser Speech Synthesis voice hazard alerts
+              {t.settings.enableVoice}
             </label>
 
             <button
               type="button"
               onClick={() => {
                 voiceAlerts.setEnabled(true);
-                voiceAlerts.speakRaw('Warning. Pothole reported ahead on 80 Feet Road.');
+                voiceAlerts.speakRaw(t.voice.sampleAlert);
               }}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs text-slate-200"
             >
               <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-              Test Voice Alert
+              {t.settings.testVoice}
             </button>
           </div>
 
@@ -113,7 +139,7 @@ export const SettingsPage: React.FC = () => {
             type="submit"
             className="px-5 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white text-sm font-semibold"
           >
-            Save Preferences
+            {t.settings.savePreferences}
           </button>
         </form>
 

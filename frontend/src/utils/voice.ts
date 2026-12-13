@@ -6,6 +6,15 @@
 class VoiceAlertService {
   private spokenHazardKeys = new Set<string>();
   private enabled = true;
+  private lang = 'en-IN';
+
+  public setLanguage(lang: string): void {
+    this.lang = lang || 'en-IN';
+  }
+
+  public getLanguage(): string {
+    return this.lang;
+  }
 
   public isSupported(): boolean {
     return typeof window !== 'undefined' && 'speechSynthesis' in window;
@@ -46,7 +55,7 @@ class VoiceAlertService {
       utterance.rate = 1.02;
       utterance.pitch = 1.0;
       utterance.volume = 0.95;
-      utterance.lang = 'en-IN';
+      utterance.lang = this.lang;
       window.speechSynthesis.speak(utterance);
     } catch {
       // Speech synthesis may fail silently in headless browsers

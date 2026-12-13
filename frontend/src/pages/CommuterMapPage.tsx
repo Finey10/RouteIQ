@@ -17,6 +17,7 @@ import { HazardCard } from '../components/HazardCard';
 import { Layout } from '../components/Layout';
 import { RouteMap } from '../components/RouteMap';
 import { useAuth } from '../context/AuthContext';
+import { useLanguage } from '../context/LanguageContext';
 import type {
   AccidentZone,
   HazardReport,
@@ -29,6 +30,7 @@ import { voiceAlerts } from '../utils/voice';
 
 export const CommuterMapPage: React.FC = () => {
   const { user } = useAuth();
+  const { t } = useLanguage();
   const [hazards, setHazards] = useState<HazardReport[]>([]);
   const [segments, setSegments] = useState<RoadSegment[]>([]);
   const [zones, setZones] = useState<AccidentZone[]>([]);
@@ -137,7 +139,7 @@ export const CommuterMapPage: React.FC = () => {
 
   const triggerNextVoiceAlert = () => {
     if (!activeRoute || activeRoute.hazards_on_route.length === 0) {
-      const msg = 'No reported hazards on the currently selected route.';
+      const msg = t.voice.noHazards;
       setLastAnnouncement(msg);
       voiceAlerts.speakRaw(msg);
       return;
@@ -145,7 +147,7 @@ export const CommuterMapPage: React.FC = () => {
 
     const nextHazard = activeRoute.hazards_on_route.find((h) => !spokenIds.includes(h.id));
     if (!nextHazard) {
-      setLastAnnouncement('All hazards along this route have already been announced (deduplicated).');
+      setLastAnnouncement(t.map.allAlerted);
       return;
     }
 
@@ -168,7 +170,7 @@ export const CommuterMapPage: React.FC = () => {
     } else if (activeRoute.hazards_on_route.length === 1) {
       triggerNextVoiceAlert();
     } else {
-      const msg = 'No reported hazards along this corridor. Ride attentively.';
+      const msg = t.voice.corridorClear;
       setLastAnnouncement(msg);
       voiceAlerts.speakRaw(msg);
     }
@@ -212,20 +214,20 @@ export const CommuterMapPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold uppercase tracking-wider text-slate-300 flex items-center gap-1.5">
                   <Navigation className="w-3.5 h-3.5 text-sky-400" />
-                  Route Navigation
+                  {t.map.routeNavigation}
                 </span>
                 <Link
                   to="/report"
                   className="inline-flex items-center gap-1 text-[11px] font-semibold text-amber-300 hover:text-amber-200"
                 >
                   <Plus className="w-3.5 h-3.5" />
-                  Report Hazard
+                  {t.map.reportHazard}
                 </Link>
               </div>
 
               <div className="space-y-2">
                 <div>
-                  <label className="text-[11px] text-slate-400">Source (Bengaluru Demo)</label>
+                  <label className="text-[11px] text-slate-400">{t.map.sourceLabel}</label>
                   <select
                     value={sourceIdx}
                     onChange={(e) => setSourceIdx(Number(e.target.value))}
@@ -239,7 +241,7 @@ export const CommuterMapPage: React.FC = () => {
                   </select>
                 </div>
                 <div>
-                  <label className="text-[11px] text-slate-400">Destination</label>
+                  <label className="text-[11px] text-slate-400">{t.map.destinationLabel}</label>
                   <select
                     value={destIdx}
                     onChange={(e) => setDestIdx(Number(e.target.value))}
@@ -260,7 +262,7 @@ export const CommuterMapPage: React.FC = () => {
                   disabled={routeLoading}
                   className="flex-1 py-2 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-xs font-semibold transition-colors disabled:opacity-50"
                 >
-                  {routeLoading ? 'Analysing Corridor...' : 'Find Hazard-Aware Routes'}
+                  {routeLoading ? t.map.analysing : t.map.findRoutes}
                 </button>
                 <button
                   type="button"
@@ -343,7 +345,7 @@ export const CommuterMapPage: React.FC = () => {
                     <div className="flex items-center justify-between">
                       <span className="text-xs font-semibold text-white flex items-center gap-1.5">
                         <Volume2 className="w-3.5 h-3.5 text-emerald-400" />
-                        Ahead-on-Route Voice Warnings
+                        {t.map.aheadVoiceWarnings}
                       </span>
                       <span className="text-[10px] text-slate-400">
                         {spokenIds.length}/{activeRoute.hazards_on_route.length} alerted
@@ -357,14 +359,14 @@ export const CommuterMapPage: React.FC = () => {
                         className="flex-1 flex items-center justify-center gap-1.5 py-1.5 px-2.5 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 border border-amber-500/30 text-amber-300 text-xs font-medium"
                       >
                         <Play className="w-3.5 h-3.5" />
-                        Simulate Next Alert
+                        {t.map.simulateNextAlert}
                       </button>
                       <button
                         type="button"
                         onClick={triggerMultiAlertSummary}
                         className="py-1.5 px-2.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-slate-200 text-xs font-medium"
                       >
-                        Corridor Summary
+                        {t.map.corridorSummary}
                       </button>
                     </div>
 
@@ -417,14 +419,14 @@ export const CommuterMapPage: React.FC = () => {
               <div className="flex items-center justify-between">
                 <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
                   <Filter className="w-3.5 h-3.5 text-slate-400" />
-                  Map Layers &amp; Hazards ({filteredHazards.length})
+                  {t.map.mapLayersTitle} ({filteredHazards.length})
                 </span>
                 <select
                   value={categoryFilter}
                   onChange={(e) => setCategoryFilter(e.target.value)}
                   className="px-2 py-1 rounded bg-[#0d1117] border border-slate-700 text-[11px] text-slate-200"
                 >
-                  <option value="ALL">All Categories</option>
+                  <option value="ALL">{t.map.allCategories}</option>
                   <option value="POTHOLE">Potholes</option>
                   <option value="SPEED_BREAKER">Speed Breakers</option>
                   <option value="WATERLOGGING">Waterlogging</option>
@@ -440,7 +442,7 @@ export const CommuterMapPage: React.FC = () => {
                     onChange={(e) => setShowSegments(e.target.checked)}
                     className="rounded border-slate-700"
                   />
-                  Risk Corridors
+                  {t.map.riskCorridors}
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -449,7 +451,7 @@ export const CommuterMapPage: React.FC = () => {
                     onChange={(e) => setShowZones(e.target.checked)}
                     className="rounded border-slate-700"
                   />
-                  Accident Zones (DEMO)
+                  {t.map.accidentZones}
                 </label>
                 <label className="flex items-center gap-1.5 cursor-pointer">
                   <input
@@ -458,7 +460,7 @@ export const CommuterMapPage: React.FC = () => {
                     onChange={(e) => setShowResolved(e.target.checked)}
                     className="rounded border-slate-700"
                   />
-                  Show Resolved
+                  {t.map.showResolved}
                 </label>
               </div>
             </div>
@@ -493,7 +495,7 @@ export const CommuterMapPage: React.FC = () => {
           />
 
           {/* Top Floating Transparency Strip */}
-          <div className="hidden md:flex items-center gap-3 absolute top-3 left-14 z-30 px-3.5 py-2 rounded-xl bg-[#131922]/90 border border-slate-700/80 backdrop-blur text-[11px] text-slate-300 shadow-lg">
+          <div className="hidden xl:flex items-center gap-3 absolute top-3 left-14 z-30 max-w-[calc(100%-17rem)] px-3.5 py-2 rounded-xl bg-[#131922]/90 border border-slate-700/80 backdrop-blur text-[11px] text-slate-300 shadow-lg">
             <span className="flex items-center gap-1 text-amber-300 font-medium">
               <AlertTriangle className="w-3.5 h-3.5" />
               Road-condition risk ≠ accident probability

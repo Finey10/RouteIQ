@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   Circle,
   MapContainer,
@@ -9,16 +9,80 @@ import {
   useMap,
   useMapEvents,
 } from 'react-leaflet';
-import { Link } from 'react-router-dom';
-import { Layers, LocateFixed } from 'lucide-react';
+import { Layers, LocateFixed, Map as MapIcon } from 'lucide-react';
 import type { AccidentZone, HazardReport, RoadSegment, RouteAlternative } from '../types';
+import { createHazardDivIcon, userLocationIcon } from '../utils/hazardStyles';
+import { GoogleRouteMap } from './GoogleRouteMap';
 import {
-  CATEGORY_LABELS,
-  SEVERITY_COLORS,
-  createHazardDivIcon,
-  formatStatusLabel,
-  userLocationIcon,
-} from '../utils/hazardStyles';
+  HazardPopupContent,
+  RoutePopupContent,
+  SegmentPopupContent,
+  ZonePopupContent,
+} from './MapPopups';
+
+const GOOGLE_MAPS_API_KEY = (import.meta.env.VITE_GOOGLE_MAPS_API_KEY || '').trim();
+const MAPTILER_API_KEY = (import.meta.env.VITE_MAPTILER_API_KEY || '').trim();
+
+type MapProvider = 'google' | 'maptiler-streets' | 'maptiler-hybrid' | 'maptiler-dark' | 'osm-dark';
+
+interface LeafletTileConfig {
+  id: Exclude<MapProvider, 'google'>;
+  label: string;
+  url: string;
+  attribution: string;
+  tileSize: number;
+  zoomOffset: number;
+  maxZoom: number;
+}
+
+const MAPTILER_ATTRIBUTION =
+  '&copy; <a href="https://www.maptiler.com/copyright/">MapTiler</a> &copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors';
+
+const LEAFLET_TILE_CONFIGS: Record<Exclude<MapProvider, 'google'>, LeafletTileConfig> = {
+  'maptiler-streets': {
+    id: 'maptiler-streets',
+    label: 'Streets',
+    url: `https://api.maptiler.com/maps/streets-v2/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}`,
+    attribution: MAPTILER_ATTRIBUTION,
+    tileSize: 512,
+    zoomOffset: -1,
+    maxZoom: 22,
+  },
+  'maptiler-hybrid': {
+    id: 'maptiler-hybrid',
+    label: 'Satellite',
+    url: `https://api.maptiler.com/maps/hybrid/{z}/{x}/{y}.jpg?key=${MAPTILER_API_KEY}`,
+    attribution: MAPTILER_ATTRIBUTION,
+    tileSize: 512,
+    zoomOffset: -1,
+    maxZoom: 22,
+  },
+  'maptiler-dark': {
+    id: 'maptiler-dark',
+    label: 'Dark',
+    url: `https://api.maptiler.com/maps/streets-v2-dark/{z}/{x}/{y}.png?key=${MAPTILER_API_KEY}`,
+    attribution: MAPTILER_ATTRIBUTION,
+    tileSize: 512,
+    zoomOffset: -1,
+    maxZoom: 22,
+  },
+  'osm-dark': {
+    id: 'osm-dark',
+    label: 'Dark',
+    url: 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',
+    attribution:
+      '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; CARTO',
+    tileSize: 256,
+    zoomOffset: 0,
+    maxZoom: 20,
+  },
+};
+
+function getDefaultProvider(): MapProvider {
+  if (GOOGLE_MAPS_API_KEY) return 'google';
+  if (MAPTILER_API_KEY) return 'maptiler-streets';
+  return 'osm-dark';
+}
 
 interface RouteMapProps {
   hazards: HazardReport[];
@@ -81,197 +145,205 @@ export const RouteMap: React.FC<RouteMapProps> = ({
   showLegend = true,
 }) => {
   const [legendOpen, setLegendOpen] = useState(true);
+  const [provider, setProvider] = useState<MapProvider>(getDefaultProvider);
+  const [fallbackReason, setFallbackReason] = useState<string | null>(null);
+
+  const handleGoogleFallback = useCallback((reason: string) => {
+    setFallbackReason(reason);
+    setProvider(MAPTILER_API_KEY ? 'maptiler-streets' : 'osm-dark');
+  }, []);
+
+  const availableOptions = useMemo(() => {
+    const options: { id: MapProvider; label: string }[] = [];
+    if (GOOGLE_MAPS_API_KEY && !fallbackReason) {
+      options.push({ id: 'google', label: 'Google' });
+    }
+    if (MAPTILER_API_KEY) {
+      options.push({ id: 'maptiler-streets', label: 'Streets' });
+      options.push({ id: 'maptiler-hybrid', label: 'Satellite' });
+      options.push({ id: 'maptiler-dark', label: 'Dark' });
+    } else {
+      options.push({ id: 'osm-dark', label: 'Dark' });
+    }
+    return options;
+  }, [fallbackReason]);
+
+  const useGoogleMaps = Boolean(GOOGLE_MAPS_API_KEY) && provider === 'google' && !fallbackReason;
+  const activeTileConfig =
+    LEAFLET_TILE_CONFIGS[provider === 'google' ? 'osm-dark' : provider] ??
+    LEAFLET_TILE_CONFIGS['osm-dark'];
 
   return (
     <div className="relative w-full h-full">
-      <MapContainer
-        center={center}
-        zoom={zoom}
-        className="w-full h-full z-10"
-        zoomControl={true}
-      >
-        <MapController center={center} zoom={zoom} />
-        <MapClickHandler enabled={pickMode} onPick={onMapPick} />
-
-        {/* CartoDB Dark Matter (OSM-derived) for dark navigation experience with OSM attribution */}
-        <TileLayer
-          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors &copy; CARTO'
-          url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png"
+      {useGoogleMaps ? (
+        <GoogleRouteMap
+          apiKey={GOOGLE_MAPS_API_KEY}
+          hazards={hazards}
+          segments={segments}
+          accidentZones={accidentZones}
+          routes={routes}
+          selectedRouteIndex={selectedRouteIndex}
+          onSelectRoute={onSelectRoute}
+          userPosition={userPosition}
+          pickMode={pickMode}
+          pickedPoint={pickedPoint}
+          onMapPick={onMapPick}
+          center={center}
+          zoom={zoom}
+          onFallback={handleGoogleFallback}
         />
+      ) : (
+        <MapContainer
+          center={center}
+          zoom={zoom}
+          className="w-full h-full z-10"
+          zoomControl={true}
+        >
+          <MapController center={center} zoom={zoom} />
+          <MapClickHandler enabled={pickMode} onPick={onMapPick} />
 
-        {/* Dangerous Road Segment Overlays */}
-        {segments.map((seg) => {
-          const color = seg.risk_score >= 70 ? '#ef4444' : '#f97316';
-          return (
-            <Polyline
-              key={`seg-${seg.id}`}
-              positions={seg.geometry}
-              pathOptions={{
-                color,
-                weight: 7,
-                opacity: 0.55,
-                dashArray: '8 6',
-              }}
-            >
-              <Popup>
-                <div className="text-xs space-y-1 min-w-[200px]">
-                  <div className="font-semibold text-white">{seg.name}</div>
-                  <div className="text-orange-300 font-semibold">
-                    Corridor Risk: {seg.risk_score.toFixed(0)}/100 ({seg.hazard_count} hazards)
-                  </div>
-                  {seg.risk_factors?.reasons?.map((r, i) => (
-                    <div key={i} className="text-slate-300 text-[11px]">
-                      • {r}
-                    </div>
-                  ))}
-                  {seg.is_demo && (
-                    <div className="text-[10px] text-amber-300 pt-1">DEMO CORRIDOR OVERLAY</div>
-                  )}
-                </div>
-              </Popup>
-            </Polyline>
-          );
-        })}
+          <TileLayer
+            key={activeTileConfig.id}
+            attribution={activeTileConfig.attribution}
+            url={activeTileConfig.url}
+            tileSize={activeTileConfig.tileSize}
+            zoomOffset={activeTileConfig.zoomOffset}
+            maxZoom={activeTileConfig.maxZoom}
+          />
 
-        {/* Accident-Prone Zones (Explicitly labelled DEMO / source-backed) */}
-        {accidentZones.map((zone) => {
-          const color = zone.risk_level === 'HIGH' || zone.risk_level === 'CRITICAL' ? '#ef4444' : '#f97316';
-          return (
-            <Circle
-              key={`zone-${zone.id}`}
-              center={[zone.latitude, zone.longitude]}
-              radius={zone.radius_meters}
-              pathOptions={{
-                color,
-                fillColor: color,
-                fillOpacity: 0.14,
-                weight: 1.5,
-                dashArray: '4 4',
-              }}
-            >
-              <Popup>
-                <div className="text-xs space-y-1.5 min-w-[220px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">{zone.name}</span>
-                    {zone.is_demo && (
-                      <span className="px-1.5 py-0.5 text-[10px] rounded bg-amber-500/20 text-amber-300 font-semibold">
-                        DEMO
-                      </span>
-                    )}
-                  </div>
-                  <div className="text-red-300 font-medium">
-                    Accident-Prone Zone • {zone.risk_level} ({zone.incident_count_recorded} recorded)
-                  </div>
-                  <p className="text-slate-300 text-[11px]">{zone.historical_summary}</p>
-                  <div className="text-[10px] text-slate-400">
-                    Source: {zone.data_source}
-                    <br />
-                    Updated: {new Date(zone.last_updated).toLocaleDateString()}
-                  </div>
-                </div>
-              </Popup>
-            </Circle>
-          );
-        })}
+          {/* Dangerous Road Segment Overlays */}
+          {segments.map((seg) => {
+            const color = seg.risk_score >= 70 ? '#ef4444' : '#f97316';
+            return (
+              <Polyline
+                key={`seg-${seg.id}`}
+                positions={seg.geometry}
+                pathOptions={{
+                  color,
+                  weight: 7,
+                  opacity: 0.55,
+                  dashArray: '8 6',
+                }}
+              >
+                <Popup>
+                  <SegmentPopupContent segment={seg} />
+                </Popup>
+              </Polyline>
+            );
+          })}
 
-        {/* Navigation Routes */}
-        {routes.map((rt) => {
-          const selected = rt.route_index === selectedRouteIndex;
-          return (
-            <Polyline
-              key={`rt-${rt.route_index}`}
-              positions={rt.geometry}
-              pathOptions={{
-                color: selected ? '#38bdf8' : '#64748b',
-                weight: selected ? 6 : 4,
-                opacity: selected ? 0.92 : 0.55,
-              }}
-              eventHandlers={{
-                click: () => onSelectRoute && onSelectRoute(rt.route_index),
-              }}
-            >
-              <Popup>
-                <div className="text-xs space-y-1">
-                  <div className="font-semibold text-white">{rt.label}</div>
-                  <div>
-                    {(rt.distance_meters / 1000).toFixed(2)} km •{' '}
-                    {Math.round(rt.duration_seconds / 60)} min
-                  </div>
-                  <div className="text-amber-300">
-                    {rt.hazard_count} reported hazard(s) along route
-                  </div>
-                </div>
-              </Popup>
-            </Polyline>
-          );
-        })}
+          {/* Accident-Prone Zones (Explicitly labelled DEMO / source-backed) */}
+          {accidentZones.map((zone) => {
+            const color =
+              zone.risk_level === 'HIGH' || zone.risk_level === 'CRITICAL' ? '#ef4444' : '#f97316';
+            return (
+              <Circle
+                key={`zone-${zone.id}`}
+                center={[zone.latitude, zone.longitude]}
+                radius={zone.radius_meters}
+                pathOptions={{
+                  color,
+                  fillColor: color,
+                  fillOpacity: 0.14,
+                  weight: 1.5,
+                  dashArray: '4 4',
+                }}
+              >
+                <Popup>
+                  <ZonePopupContent zone={zone} />
+                </Popup>
+              </Circle>
+            );
+          })}
 
-        {/* Hazard Markers */}
-        {hazards.map((h) => {
-          const sev = SEVERITY_COLORS[h.severity];
-          return (
+          {/* Navigation Routes */}
+          {routes.map((rt) => {
+            const selected = rt.route_index === selectedRouteIndex;
+            return (
+              <Polyline
+                key={`rt-${rt.route_index}`}
+                positions={rt.geometry}
+                pathOptions={{
+                  color: selected ? '#38bdf8' : '#64748b',
+                  weight: selected ? 6 : 4,
+                  opacity: selected ? 0.92 : 0.55,
+                }}
+                eventHandlers={{
+                  click: () => onSelectRoute && onSelectRoute(rt.route_index),
+                }}
+              >
+                <Popup>
+                  <RoutePopupContent route={rt} />
+                </Popup>
+              </Polyline>
+            );
+          })}
+
+          {/* Hazard Markers */}
+          {hazards.map((h) => (
             <Marker
               key={`haz-${h.id}`}
               position={[h.latitude, h.longitude]}
               icon={createHazardDivIcon(h.hazard_type, h.severity, h.repair_status)}
             >
               <Popup>
-                <div className="text-xs space-y-1.5 min-w-[220px]">
-                  <div className="flex items-center justify-between gap-2">
-                    <span className="font-semibold text-white">
-                      {CATEGORY_LABELS[h.hazard_type]}
-                    </span>
-                    <span className="font-bold text-slate-100">
-                      {h.risk_score.toFixed(0)}/100
-                    </span>
-                  </div>
-                  <div className="text-slate-300 font-medium">{h.location_name || h.area_name}</div>
-                  {h.description && (
-                    <p className="text-slate-400 text-[11px] leading-snug">{h.description}</p>
-                  )}
-                  <div className="flex flex-wrap gap-1 pt-0.5">
-                    <span className={`text-[10px] px-1.5 py-0.5 rounded border ${sev.badge}`}>
-                      {h.severity}
-                    </span>
-                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-slate-800 text-slate-300">
-                      {formatStatusLabel(h.repair_status)}
-                    </span>
-                    {h.is_demo && (
-                      <span className="text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-300">
-                        DEMO
-                      </span>
-                    )}
-                  </div>
-                  <div className="pt-1">
-                    <Link
-                      to={`/hazards/${h.id}`}
-                      className="text-sky-400 hover:text-sky-300 font-medium underline"
-                    >
-                      Inspect Hazard & Risk Breakdown →
-                    </Link>
-                  </div>
-                </div>
+                <HazardPopupContent hazard={h} />
               </Popup>
             </Marker>
-          );
-        })}
+          ))}
 
-        {/* User GPS Marker */}
-        {userPosition && (
-          <Marker position={userPosition} icon={userLocationIcon}>
-            <Popup>Your current location</Popup>
-          </Marker>
-        )}
+          {/* User GPS Marker */}
+          {userPosition && (
+            <Marker position={userPosition} icon={userLocationIcon}>
+              <Popup>Your current location</Popup>
+            </Marker>
+          )}
 
-        {/* Picked Coordinate Pin */}
-        {pickedPoint && (
-          <Marker position={pickedPoint} icon={userLocationIcon}>
-            <Popup>
-              Selected Pin: {pickedPoint[0].toFixed(5)}, {pickedPoint[1].toFixed(5)}
-            </Popup>
-          </Marker>
-        )}
-      </MapContainer>
+          {/* Picked Coordinate Pin */}
+          {pickedPoint && (
+            <Marker position={pickedPoint} icon={userLocationIcon}>
+              <Popup>
+                Selected Pin: {pickedPoint[0].toFixed(5)}, {pickedPoint[1].toFixed(5)}
+              </Popup>
+            </Marker>
+          )}
+        </MapContainer>
+      )}
+
+      {/* Map Style / Provider Switcher */}
+      {availableOptions.length > 1 && (
+        <div className="absolute top-3 right-3 z-40 flex items-center gap-1 rounded-xl bg-[#131922]/95 border border-slate-700/80 p-1 shadow-lg backdrop-blur text-[11px]">
+          <MapIcon className="w-3.5 h-3.5 text-sky-400 ml-1.5 mr-0.5" />
+          {availableOptions.map((opt) => (
+            <button
+              key={opt.id}
+              type="button"
+              onClick={() => setProvider(opt.id)}
+              className={`px-2 py-1 rounded-lg font-medium transition-colors ${
+                provider === opt.id
+                  ? 'bg-sky-600 text-white'
+                  : 'text-slate-300 hover:text-white'
+              }`}
+            >
+              {opt.label}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {/* Fallback Notice */}
+      {fallbackReason && (
+        <div className="absolute top-14 right-3 z-30 max-w-xs flex items-center gap-2 rounded-xl bg-amber-500/15 border border-amber-500/40 px-3 py-1.5 text-[11px] text-amber-200 shadow-lg backdrop-blur">
+          <span>{fallbackReason}</span>
+          <button
+            type="button"
+            onClick={() => setFallbackReason(null)}
+            className="text-amber-300 hover:text-white font-semibold"
+          >
+            ×
+          </button>
+        </div>
+      )}
 
       {/* Locate Me Button */}
       {onLocateMe && (

@@ -69,29 +69,37 @@ function categoryGlyph(category: HazardCategory): string {
   }
 }
 
-export function createHazardDivIcon(category: HazardCategory, severity: SeverityLevel, repairStatus: RepairStatus) {
+export function createHazardMarkerSvg(
+  category: HazardCategory,
+  severity: SeverityLevel,
+  repairStatus: RepairStatus
+): string {
   const color = getMarkerColor(severity, repairStatus);
   const resolved = repairStatus === 'RESOLVED';
-  const html = `
-    <div style="
-      width: 32px;
-      height: 32px;
-      border-radius: 9999px;
-      background: ${color};
-      border: 2px solid #090c10;
-      box-shadow: 0 3px 10px rgba(0,0,0,0.45);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      opacity: ${resolved ? '0.78' : '1'};
-    ">
-      <svg width="18" height="18" viewBox="0 0 24 24">${
-        resolved
-          ? '<path d="M6 12.5l4 4 8-8" stroke="white" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
-          : categoryGlyph(category)
-      }</svg>
-    </div>
-  `;
+  const opacity = resolved ? '0.78' : '1';
+  const inner = resolved
+    ? '<path d="M6 12.5l4 4 8-8" stroke="white" stroke-width="2.4" fill="none" stroke-linecap="round" stroke-linejoin="round"/>'
+    : categoryGlyph(category);
+
+  return `<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32"><g opacity="${opacity}"><circle cx="16" cy="16" r="14" fill="${color}" stroke="#090c10" stroke-width="2"/><svg x="7" y="7" width="18" height="18" viewBox="0 0 24 24">${inner}</svg></g></svg>`;
+}
+
+export function createHazardDataUri(
+  category: HazardCategory,
+  severity: SeverityLevel,
+  repairStatus: RepairStatus
+): string {
+  return `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
+    createHazardMarkerSvg(category, severity, repairStatus)
+  )}`;
+}
+
+export function createHazardDivIcon(category: HazardCategory, severity: SeverityLevel, repairStatus: RepairStatus) {
+  const html = `<div style="width:32px;height:32px;filter:drop-shadow(0 3px 6px rgba(0,0,0,0.45));">${createHazardMarkerSvg(
+    category,
+    severity,
+    repairStatus
+  )}</div>`;
   return L.divIcon({
     html,
     className: 'routeiq-hazard-marker',
@@ -101,9 +109,16 @@ export function createHazardDivIcon(category: HazardCategory, severity: Severity
   });
 }
 
+export const userLocationMarkerSvg =
+  '<svg xmlns="http://www.w3.org/2000/svg" width="28" height="28" viewBox="0 0 28 28"><circle cx="14" cy="14" r="12" fill="rgba(59,130,246,0.28)"/><circle cx="14" cy="14" r="7.5" fill="#3b82f6" stroke="#ffffff" stroke-width="2.5"/></svg>';
+
+export const userLocationDataUri = `data:image/svg+xml;charset=UTF-8,${encodeURIComponent(
+  userLocationMarkerSvg
+)}`;
+
 export const userLocationIcon = L.divIcon({
-  html: `<div style="width:18px;height:18px;border-radius:9999px;background:#3b82f6;border:3px solid #ffffff;box-shadow:0 0 0 6px rgba(59,130,246,0.28);"></div>`,
+  html: `<div style="width:28px;height:28px;">${userLocationMarkerSvg}</div>`,
   className: 'routeiq-user-marker',
-  iconSize: [18, 18],
-  iconAnchor: [9, 9],
+  iconSize: [28, 28],
+  iconAnchor: [14, 14],
 });
