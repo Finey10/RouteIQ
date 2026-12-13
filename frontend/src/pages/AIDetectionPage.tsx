@@ -1,0 +1,246 @@
+import React, { useEffect, useRef, useState } from 'react';
+import { useNavigate } from 'react-router-dom';
+import { AlertCircle, ArrowRight, Camera, Cpu, Info, Upload } from 'lucide-react';
+import { api } from '../api/client';
+import { Layout } from '../components/Layout';
+import type { AIDetectionResponse } from '../types';
+import { CATEGORY_LABELS } from '../utils/hazardStyles';
+
+export const AIDetectionPage: React.FC = () => {
+  const navigate = useNavigate();
+  const [aiStatus, setAiStatus] = useState<{
+    yolo_loaded: boolean;
+    model_status: string;
+    note: string;
+  } | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [result, setResult] = useState<AIDetectionResponse | null>(null);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+
+  useEffect(() => {
+    api.getAIStatus().then(setAiStatus).catch(() => {});
+  }, []);
+
+  useEffect(() => {
+    if (!previewUrl || !result || !canvasRef.current) return;
+    const canvas = canvasRef.current;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    const img = new Image();
+    img.onload = () => {
+      canvas.width = img.width;
+      canvas.height = img.height;
+      ctx.drawImage(img, 0, 0);
+
+      result.detections.forEach((det) => {
+        const [x1, y1, x2, y2] = det.bbox;
+        const w = x2 - x1;
+        const h = y2 - y1;
+        ctx.strokeStyle = result.is_simulated ? '#f59e0b' : '#ef4444';
+        ctx.lineWidth = Math.max(2, img.width * 0.004);
+        ctx.strokeRect(x1, y1, w, h);
+
+        const label = `${det.label} ${(det.confidence * 100).toFixed(0)}%`;
+        ctx.font = `600 ${Math.max(13, Math.round(img.width * 0.022))}px Inter, sans-serif`;
+        const textWidth = ctx.measureText(label).width;
+        const boxHeight = Math.max(22, Math.round(img.width * 0.032));
+        ctx.fillStyle = result.is_simulated ? 'rgba(245, 158, 11, 0.9)' : 'rgba(239, 68, 68, 0.9)';
+        ctx.fillRect(x1, Math.max(0, y1 - boxHeight), textWidth + 12, boxHeight);
+        ctx.fillStyle = '#090c10';
+        ctx.fillText(label, x1 + 6, Math.max(16, y1 - 6));
+      });
+    };
+    img.src = previewUrl;
+  }, [previewUrl, result]);
+
+  const handleFileChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    setError(null);
+    setResult(null);
+    setPreviewUrl(URL.createObjectURL(file));
+    setLoading(true);
+    try {
+      const res = await api.detectHazardImage(file);
+      setResult(res);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'AI analysis failed');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <Layout>
+      <div className="max-w-5xl mx-auto px-4 py-8 space-y-6">
+        <div className="flex flex-wrap items-center justify-between gap-4">
+          <div>
+            <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+              <Camera className="w-6 h-6 text-sky-400" />
+              AI Road Hazard Detection Lab
+            </h1>
+            <p className="text-sm text-slate-400 mt-1">
+              YOLO + OpenCV pothole &amp; road-surface inspection pipeline with transparent model state.
+            </p>
+          </div>
+          {aiStatus && (
+            <span
+              className={`px-3 py-1 rounded-full text-xs font-semibold border ${
+                aiStatus.yolo_loaded
+                  ? 'bg-emerald-500/15 text-emerald-400 border-emerald-500/30'
+                  : 'bg-amber-500/15 text-amber-300 border-amber-500/30'
+              }`}
+            >
+              {aiStatus.yolo_loaded ? 'YOLO LIVE MODEL' : 'SIMULATED FALLBACK MODE'}
+            </span>
+          )}
+        </div>
+
+        {aiStatus && !aiStatus.yolo_loaded && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 text-xs text-amber-200 flex gap-3">
+            <Info className="w-4 h-4 shrink-0 mt-0.5 text-amber-300" />
+            <div>
+              <div className="font-semibold mb-0.5">Transparent Fallback Notice</div>
+              <p className="leading-relaxed">
+                {aiStatus.note} To enable live pothole YOLO inference, set{' '}
+                <code className="px-1 py-0.5 rounded bg-black/40">YOLO_MODEL_PATH</code> in{' '}
+                <code className="px-1 py-0.5 rounded bg-black/40">backend/.env</code> to a trained
+                pothole <code className="px-1 py-0.5 rounded bg-black/40">.pt</code> weights file.
+              </p>
+            </div>
+          </div>
+        )}
+
+        <div className="grid lg:grid-cols-12 gap-6">
+          <div className="lg:col-span-7 rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-4">
+            <label className="flex flex-col items-center justify-center gap-2 border-2 border-dashed border-slate-700 hover:border-sky-500/60 rounded-xl p-6 cursor-pointer bg-[#0d1117] transition-colors">
+              <Upload className="w-6 h-6 text-sky-400" />
+              <span className="text-sm font-medium text-white">
+                Upload road surface photo (JPEG, PNG, WEBP)
+              </span>
+              <span className="text-xs text-slate-400">
+                Runs server-side OpenCV texture analysis &amp; YOLO inference if configured
+              </span>
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={handleFileChange}
+                className="hidden"
+              />
+            </label>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300 flex items-center gap-2">
+                <AlertCircle className="w-4 h-4 shrink-0" />
+                {error}
+              </div>
+            )}
+
+            {loading && (
+              <div className="py-8 text-center text-sm text-sky-400 animate-pulse">
+                Running OpenCV &amp; YOLO road hazard detection...
+              </div>
+            )}
+
+            {previewUrl && result && (
+              <div className="space-y-2">
+                <div className="text-xs font-medium text-slate-400 flex items-center justify-between">
+                  <span>Annotated Detection Canvas</span>
+                  <span>
+                    {result.image_width}×{result.image_height}px • {result.processing_ms} ms
+                  </span>
+                </div>
+                <canvas
+                  ref={canvasRef}
+                  className="w-full max-h-[380px] object-contain rounded-xl border border-slate-800 bg-black"
+                />
+              </div>
+            )}
+          </div>
+
+          <div className="lg:col-span-5 rounded-2xl border border-slate-800 bg-[#131922] p-5 space-y-4">
+            <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+              <Cpu className="w-4 h-4 text-sky-400" />
+              Detection Output &amp; Metrics
+            </h2>
+
+            {!result ? (
+              <p className="text-xs text-slate-400 leading-relaxed">
+                Upload a road photo on the left to inspect candidate bounding boxes, confidence
+                scores, OpenCV surface roughness metrics, and suggested hazard classification.
+              </p>
+            ) : (
+              <div className="space-y-4 text-xs">
+                <div
+                  className={`p-3 rounded-xl border ${
+                    result.is_simulated
+                      ? 'bg-amber-500/10 border-amber-500/30 text-amber-200'
+                      : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                  }`}
+                >
+                  <div className="font-semibold mb-1">{result.model_status}</div>
+                  <p className="leading-relaxed opacity-90">{result.disclaimer}</p>
+                </div>
+
+                <div className="grid grid-cols-2 gap-2.5">
+                  <div className="p-3 rounded-xl bg-[#0d1117] border border-slate-800">
+                    <div className="text-slate-400">Suggested Type</div>
+                    <div className="font-semibold text-white mt-0.5">
+                      {CATEGORY_LABELS[result.suggested_category]}
+                    </div>
+                  </div>
+                  <div className="p-3 rounded-xl bg-[#0d1117] border border-slate-800">
+                    <div className="text-slate-400">Top Confidence</div>
+                    <div className="font-semibold text-white mt-0.5">
+                      {(result.confidence_score * 100).toFixed(1)}%
+                    </div>
+                  </div>
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="font-semibold text-slate-300">
+                    Detected Regions ({result.detections.length})
+                  </div>
+                  {result.detections.map((d, i) => (
+                    <div
+                      key={i}
+                      className="p-2 rounded-lg bg-[#0d1117] border border-slate-800 flex items-center justify-between"
+                    >
+                      <span className="text-slate-200">{d.label}</span>
+                      <span className="font-mono text-sky-400">
+                        {(d.confidence * 100).toFixed(1)}%
+                      </span>
+                    </div>
+                  ))}
+                </div>
+
+                <div className="space-y-1.5">
+                  <div className="font-semibold text-slate-300">OpenCV Surface Metrics</div>
+                  <div className="grid grid-cols-2 gap-2 text-[11px] text-slate-400">
+                    <div className="p-2 rounded bg-[#0d1117] border border-slate-800">
+                      Roughness: {result.opencv_metrics.texture_roughness}
+                    </div>
+                    <div className="p-2 rounded bg-[#0d1117] border border-slate-800">
+                      Edge density: {result.opencv_metrics.edge_density}
+                    </div>
+                  </div>
+                </div>
+
+                <button
+                  onClick={() => navigate('/report', { state: { aiResult: result } })}
+                  className="w-full flex items-center justify-center gap-2 py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold"
+                >
+                  Review &amp; Submit as Hazard Report
+                  <ArrowRight className="w-4 h-4" />
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+};

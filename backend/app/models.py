@@ -1,0 +1,236 @@
+import enum
+from datetime import datetime, timezone
+from sqlalchemy import (
+    Boolean,
+    Column,
+    DateTime,
+    Enum,
+    Float,
+    ForeignKey,
+    Index,
+    Integer,
+    JSON,
+    String,
+    Text,
+    UniqueConstraint,
+)
+from sqlalchemy.orm import relationship
+from .database import Base
+
+
+def utcnow() -> datetime:
+    return datetime.now(timezone.utc)
+
+
+class UserRole(str, enum.Enum):
+    COMMUTER = "COMMUTER"
+    VOLUNTEER = "VOLUNTEER"
+    NGO_COORDINATOR = "NGO_COORDINATOR"
+    ADMIN = "ADMIN"
+
+
+class HazardCategory(str, enum.Enum):
+    POTHOLE = "POTHOLE"
+    SPEED_BREAKER = "SPEED_BREAKER"
+    WATERLOGGING = "WATERLOGGING"
+    DAMAGED_ROAD = "DAMAGED_ROAD"
+    BROKEN_SURFACE = "BROKEN_SURFACE"
+
+
+class SeverityLevel(str, enum.Enum):
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CRITICAL = "CRITICAL"
+
+
+class VerificationStatus(str, enum.Enum):
+    NEW_REPORT = "NEW_REPORT"
+    AI_ANALYSED = "AI_ANALYSED"
+    PENDING_VERIFICATION = "PENDING_VERIFICATION"
+    VERIFIED = "VERIFIED"
+    REJECTED = "REJECTED"
+    DUPLICATE = "DUPLICATE"
+
+
+class RepairStatus(str, enum.Enum):
+    NEW_REPORT = "NEW_REPORT"
+    AI_ANALYSED = "AI_ANALYSED"
+    PENDING_VERIFICATION = "PENDING_VERIFICATION"
+    VERIFIED = "VERIFIED"
+    INSPECTION_ASSIGNED = "INSPECTION_ASSIGNED"
+    REPAIR_IN_PROGRESS = "REPAIR_IN_PROGRESS"
+    REPAIR_EVIDENCE_SUBMITTED = "REPAIR_EVIDENCE_SUBMITTED"
+    RESOLVED = "RESOLVED"
+    REJECTED = "REJECTED"
+    DUPLICATE = "DUPLICATE"
+
+
+class DataSourceType(str, enum.Enum):
+    USER_REPORT = "USER_REPORT"
+    OSM_IMPORT = "OSM_IMPORT"
+    DEMO_SAMPLE = "DEMO_SAMPLE"
+
+
+class AssignmentStatus(str, enum.Enum):
+    ASSIGNED = "ASSIGNED"
+    IN_PROGRESS = "IN_PROGRESS"
+    COMPLETED = "COMPLETED"
+
+
+class User(Base):
+    __tablename__ = "users"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(120), nullable=False)
+    email = Column(String(255), unique=True, index=True, nullable=False)
+    hashed_password = Column(String(255), nullable=False)
+    role = Column(Enum(UserRole), default=UserRole.COMMUTER, nullable=False, index=True)
+    city = Column(String(100), default="Bengaluru", nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    voice_alerts_enabled = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    reports = relationship("HazardReport", back_populates="reporter", foreign_keys="HazardReport.reporter_id")
+    confirmations = relationship("HazardConfirmation", back_populates="user")
+    assignments = relationship(
+        "VolunteerAssignment",
+        back_populates="volunteer",
+        foreign_keys="VolunteerAssignment.volunteer_id",
+    )
+
+
+class HazardReport(Base):
+    __tablename__ = "hazard_reports"
+
+    id = Column(Integer, primary_key=True, index=True)
+    reporter_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True, index=True)
+    hazard_type = Column(Enum(HazardCategory), nullable=False, index=True)
+    latitude = Column(Float, nullable=False, index=True)
+    longitude = Column(Float, nullable=False, index=True)
+    location_name = Column(String(255), default="", nullable=False)
+    area_name = Column(String(120), default="Bengaluru", nullable=False, index=True)
+    description = Column(Text, default="", nullable=False)
+    notes = Column(Text, default="", nullable=False)
+    severity = Column(Enum(SeverityLevel), default=SeverityLevel.MEDIUM, nullable=False, index=True)
+    confidence_score = Column(Float, nullable=True)
+    ai_is_simulated = Column(Boolean, default=False, nullable=False)
+    ai_detections = Column(JSON, nullable=True)
+
+    verification_status = Column(
+        Enum(VerificationStatus),
+        default=VerificationStatus.PENDING_VERIFICATION,
+        nullable=False,
+        index=True,
+    )
+    repair_status = Column(
+        Enum(RepairStatus),
+        default=RepairStatus.PENDING_VERIFICATION,
+        nullable=False,
+        index=True,
+    )
+
+    image_url = Column(String(500), nullable=True)
+    data_source = Column(Enum(DataSourceType), default=DataSourceType.USER_REPORT, nullable=False, index=True)
+    osm_id = Column(String(120), nullable=True, unique=True)
+    is_demo = Column(Boolean, default=False, nullable=False, index=True)
+    road_exposure_weight = Column(Float, default=1.0, nullable=False)
+    report_count = Column(Integer, default=1, nullable=False)
+    risk_score = Column(Float, default=45.0, nullable=False)
+
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+    reporter = relationship("User", back_populates="reports", foreign_keys=[reporter_id])
+    confirmations = relationship("HazardConfirmation", back_populates="hazard", cascade="all, delete-orphan")
+    assignments = relationship("VolunteerAssignment", back_populates="hazard", cascade="all, delete-orphan")
+    repair_evidence = relationship("RepairEvidence", back_populates="hazard", cascade="all, delete-orphan")
+    agent_runs = relationship("AgentRun", back_populates="hazard", cascade="all, delete-orphan")
+    agent_recommendations = relationship(
+        "AgentRecommendation",
+        back_populates="hazard",
+        foreign_keys="AgentRecommendation.hazard_id",
+        cascade="all, delete-orphan",
+    )
+
+    __table_args__ = (
+        Index("ix_hazard_lat_lng", "latitude", "longitude"),
+    )
+
+
+class HazardConfirmation(Base):
+    __tablename__ = "hazard_confirmations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    user_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    confirmation_type = Column(String(40), default="STILL_THERE", nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    hazard = relationship("HazardReport", back_populates="confirmations")
+    user = relationship("User", back_populates="confirmations")
+
+    __table_args__ = (
+        UniqueConstraint("hazard_id", "user_id", name="uq_hazard_user_confirmation"),
+    )
+
+
+class VolunteerAssignment(Base):
+    __tablename__ = "volunteer_assignments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    volunteer_id = Column(Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True)
+    assigned_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    status = Column(Enum(AssignmentStatus), default=AssignmentStatus.ASSIGNED, nullable=False, index=True)
+    inspection_notes = Column(Text, default="", nullable=False)
+    assigned_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+    completed_at = Column(DateTime(timezone=True), nullable=True)
+
+    hazard = relationship("HazardReport", back_populates="assignments")
+    volunteer = relationship("User", back_populates="assignments", foreign_keys=[volunteer_id])
+
+
+class RepairEvidence(Base):
+    __tablename__ = "repair_evidence"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    submitted_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    image_url = Column(String(500), nullable=True)
+    notes = Column(Text, nullable=False)
+    submitted_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    hazard = relationship("HazardReport", back_populates="repair_evidence")
+
+
+class AccidentZone(Base):
+    __tablename__ = "accident_zones"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(180), nullable=False)
+    area_name = Column(String(120), default="Bengaluru", nullable=False)
+    latitude = Column(Float, nullable=False, index=True)
+    longitude = Column(Float, nullable=False, index=True)
+    radius_meters = Column(Integer, default=220, nullable=False)
+    risk_level = Column(Enum(SeverityLevel), default=SeverityLevel.HIGH, nullable=False)
+    historical_summary = Column(Text, nullable=False)
+    incident_count_recorded = Column(Integer, default=0, nullable=False)
+    data_source = Column(String(255), nullable=False)
+    is_demo = Column(Boolean, default=True, nullable=False)
+    last_updated = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+
+class RoadSegment(Base):
+    __tablename__ = "road_segments"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(180), nullable=False)
+    area_name = Column(String(120), default="Bengaluru", nullable=False)
+    geometry = Column(JSON, nullable=False)  # List of [lat, lng] coordinates
+    risk_score = Column(Float, default=0.0, nullable=False)
+    hazard_count = Column(Integer, default=0, nullable=False)
+    risk_factors = Column(JSON, nullable=True)
+    exposure_level = Column(String(40), default="ARTERIAL", nullable=False)
+    is_demo = Column(Boolean, default=False, nullable=False)
+    updated_at = Column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)

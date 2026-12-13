@@ -1,0 +1,359 @@
+import React, { useState } from 'react';
+import { Link, useLocation, useNavigate } from 'react-router-dom';
+import {
+  AlertTriangle,
+  Camera,
+  CheckCircle2,
+  LocateFixed,
+  MapPin,
+  ShieldAlert,
+} from 'lucide-react';
+import { api } from '../api/client';
+import { Layout } from '../components/Layout';
+import { RouteMap } from '../components/RouteMap';
+import { useAuth } from '../context/AuthContext';
+import type { AIDetectionResponse, HazardCategory, SeverityLevel } from '../types';
+
+export const ReportHazardPage: React.FC = () => {
+  const { user } = useAuth();
+  const navigate = useNavigate();
+  const location = useLocation();
+  const preloadedAI = (location.state as { aiResult?: AIDetectionResponse } | null)?.aiResult;
+
+  const [category, setCategory] = useState<HazardCategory>(
+    preloadedAI?.suggested_category || 'POTHOLE'
+  );
+  const [severity, setSeverity] = useState<SeverityLevel>(
+    preloadedAI?.suggested_severity || 'MEDIUM'
+  );
+  const [latitude, setLatitude] = useState<number>(12.9352);
+  const [longitude, setLongitude] = useState<number>(77.6245);
+  const [locationName, setLocationName] = useState('');
+  const [areaName, setAreaName] = useState('Koramangala');
+  const [description, setDescription] = useState('');
+  const [notes, setNotes] = useState('');
+
+  const [imageUrl, setImageUrl] = useState<string | null>(null);
+  const [aiResult, setAiResult] = useState<AIDetectionResponse | null>(preloadedAI || null);
+  const [analyzing, setAnalyzing] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleUseGPS = () => {
+    if (!navigator.geolocation) {
+      setError('Geolocation is not supported by your browser. Click the map to place a pin.');
+      return;
+    }
+    navigator.geolocation.getCurrentPosition(
+      (pos) => {
+        setLatitude(Number(pos.coords.latitude.toFixed(6)));
+        setLongitude(Number(pos.coords.longitude.toFixed(6)));
+      },
+      () => {
+        setError('Could not retrieve GPS fix. Please click on the map to pick coordinates.');
+      }
+    );
+  };
+
+  const handlePhotoUpload = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (!user) {
+      setError('Please sign in first to upload road photos and submit reports.');
+      return;
+    }
+    setError(null);
+    setAnalyzing(true);
+    try {
+      const [uploadRes, detectRes] = await Promise.all([
+        api.uploadHazardImage(file),
+        api.detectHazardImage(file),
+      ]);
+      setImageUrl(uploadRes.image_url);
+      setAiResult(detectRes);
+      setCategory(detectRes.suggested_category);
+      setSeverity(detectRes.suggested_severity);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Photo upload/AI analysis failed');
+    } finally {
+      setAnalyzing(false);
+    }
+  };
+
+  const handleSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!user) {
+      setError('Please sign in to submit a hazard report.');
+      return;
+    }
+    setError(null);
+    setSubmitting(true);
+    try {
+      const created = await api.createHazard({
+        hazard_type: category,
+        latitude,
+        longitude,
+        location_name: locationName || `${areaName} Corridor`,
+        area_name: areaName,
+        description,
+        notes,
+        severity,
+        confidence_score: aiResult?.confidence_score,
+        ai_is_simulated: aiResult?.is_simulated ?? false,
+        ai_detections: aiResult?.detections,
+        image_url: imageUrl,
+      });
+      navigate(`/hazards/${created.id}`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to submit hazard report');
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <Layout>
+      <div className="max-w-6xl mx-auto px-4 py-8 space-y-6">
+        {/* Mandatory Road Safety Reminder */}
+        <div className="rounded-xl border border-red-500/35 bg-red-500/10 p-4 flex items-start gap-3">
+          <ShieldAlert className="w-5 h-5 text-red-400 shrink-0 mt-0.5" />
+          <div className="text-xs text-red-200 space-y-1">
+            <div className="font-semibold text-sm text-white">
+              Rider Safety Policy: Never capture photos while driving or riding
+            </div>
+            <p>
+              Only photograph and submit road hazards when safely parked off the carriageway, as a
+              passenger, or as a pedestrian.
+            </p>
+          </div>
+        </div>
+
+        {!user && (
+          <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 p-4 flex items-center justify-between gap-4 text-xs">
+            <span className="text-amber-200">
+              Sign in (or use 1-click Commuter Demo) to submit reports and run image uploads.
+            </span>
+            <Link
+              to="/auth"
+              className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 font-semibold shrink-0"
+            >
+              Sign In
+            </Link>
+          </div>
+        )}
+
+        <div className="grid lg:grid-cols-12 gap-6">
+          {/* Form */}
+          <form
+            onSubmit={handleSubmit}
+            className="lg:col-span-6 rounded-2xl border border-slate-800 bg-[#131922] p-6 space-y-4"
+          >
+            <h1 className="text-xl font-bold text-white flex items-center gap-2">
+              <AlertTriangle className="w-5 h-5 text-amber-400" />
+              Report a Road Hazard
+            </h1>
+
+            {error && (
+              <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-300">
+                {error}
+              </div>
+            )}
+
+            {/* Image Upload + Inline AI Review */}
+            <div className="rounded-xl border border-slate-800 bg-[#0d1117] p-4 space-y-3">
+              <div className="flex items-center justify-between">
+                <span className="text-xs font-semibold text-slate-200 flex items-center gap-1.5">
+                  <Camera className="w-4 h-4 text-sky-400" />
+                  Optional Road Photo &amp; AI Pre-Check
+                </span>
+                <label className="px-3 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-700 text-xs font-medium text-white cursor-pointer">
+                  {analyzing ? 'Analysing...' : 'Choose Image'}
+                  <input
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    onChange={handlePhotoUpload}
+                    className="hidden"
+                  />
+                </label>
+              </div>
+
+              {aiResult && (
+                <div className="p-3 rounded-lg border border-amber-500/30 bg-amber-500/10 text-xs space-y-1">
+                  <div className="flex items-center justify-between font-semibold text-amber-200">
+                    <span>
+                      AI Suggestion: {aiResult.suggested_category} ({aiResult.suggested_severity})
+                    </span>
+                    <span>{(aiResult.confidence_score * 100).toFixed(0)}% conf</span>
+                  </div>
+                  <p className="text-[11px] text-amber-200/80">{aiResult.disclaimer}</p>
+                </div>
+              )}
+
+              {imageUrl && (
+                <div className="flex items-center gap-2 text-xs text-emerald-400">
+                  <CheckCircle2 className="w-4 h-4" />
+                  Photo uploaded and attached to report.
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Hazard Category
+                </label>
+                <select
+                  value={category}
+                  onChange={(e) => setCategory(e.target.value as HazardCategory)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white"
+                >
+                  <option value="POTHOLE">Pothole</option>
+                  <option value="SPEED_BREAKER">Speed Breaker</option>
+                  <option value="WATERLOGGING">Waterlogging</option>
+                  <option value="DAMAGED_ROAD">Damaged Road</option>
+                  <option value="BROKEN_SURFACE">Broken Surface</option>
+                </select>
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">Severity</label>
+                <select
+                  value={severity}
+                  onChange={(e) => setSeverity(e.target.value as SeverityLevel)}
+                  className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white"
+                >
+                  <option value="LOW">Low (Caution)</option>
+                  <option value="MEDIUM">Medium</option>
+                  <option value="HIGH">High</option>
+                  <option value="CRITICAL">Critical</option>
+                </select>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Road / Landmark Name
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={locationName}
+                  onChange={(e) => setLocationName(e.target.value)}
+                  placeholder="e.g. 100ft Rd near Metro"
+                  className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">
+                  Locality / Area
+                </label>
+                <input
+                  type="text"
+                  required
+                  value={areaName}
+                  onChange={(e) => setAreaName(e.target.value)}
+                  placeholder="e.g. Indiranagar"
+                  className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white"
+                />
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 gap-3">
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">Latitude</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  required
+                  value={latitude}
+                  onChange={(e) => setLatitude(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white font-mono"
+                />
+              </div>
+              <div>
+                <label className="block text-xs font-medium text-slate-300 mb-1">Longitude</label>
+                <input
+                  type="number"
+                  step="0.000001"
+                  required
+                  value={longitude}
+                  onChange={(e) => setLongitude(Number(e.target.value))}
+                  className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white font-mono"
+                />
+              </div>
+            </div>
+
+            <button
+              type="button"
+              onClick={handleUseGPS}
+              className="inline-flex items-center gap-1.5 text-xs font-medium text-sky-400 hover:text-sky-300"
+            >
+              <LocateFixed className="w-3.5 h-3.5" />
+              Use My Browser GPS Coordinates
+            </button>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">Description</label>
+              <textarea
+                rows={3}
+                required
+                value={description}
+                onChange={(e) => setDescription(e.target.value)}
+                placeholder="Describe lane position, depth, visibility at night, or drainage blockage..."
+                className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white"
+              />
+            </div>
+
+            <div>
+              <label className="block text-xs font-medium text-slate-300 mb-1">
+                Optional Notes for Volunteers
+              </label>
+              <input
+                type="text"
+                value={notes}
+                onChange={(e) => setNotes(e.target.value)}
+                placeholder="e.g. Near bus stop pole #14"
+                className="w-full px-3 py-2 rounded-xl bg-[#0d1117] border border-slate-700 text-sm text-white"
+              />
+            </div>
+
+            <button
+              type="submit"
+              disabled={submitting || !user}
+              className="w-full py-2.5 rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-semibold text-sm disabled:opacity-50 transition-colors"
+            >
+              {submitting ? 'Submitting Hazard Report...' : 'Submit Hazard Report'}
+            </button>
+          </form>
+
+          {/* Interactive Map Pin Picker */}
+          <div className="lg:col-span-6 rounded-2xl border border-slate-800 bg-[#131922] overflow-hidden flex flex-col min-h-[460px]">
+            <div className="px-4 py-3 border-b border-slate-800 flex items-center justify-between text-xs">
+              <span className="font-semibold text-white flex items-center gap-1.5">
+                <MapPin className="w-4 h-4 text-sky-400" />
+                Click anywhere on the map to set exact hazard coordinates
+              </span>
+              <span className="font-mono text-slate-400">
+                {latitude.toFixed(4)}, {longitude.toFixed(4)}
+              </span>
+            </div>
+            <div className="flex-1">
+              <RouteMap
+                hazards={[]}
+                pickMode
+                pickedPoint={[latitude, longitude]}
+                onMapPick={(lat, lng) => {
+                  setLatitude(lat);
+                  setLongitude(lng);
+                }}
+                center={[latitude, longitude]}
+                zoom={14}
+                showLegend={false}
+              />
+            </div>
+          </div>
+        </div>
+      </div>
+    </Layout>
+  );
+};
