@@ -231,6 +231,34 @@ export const AdminDashboardPage: React.FC = () => {
     }
   };
 
+  const handleLoadRealBengaluruCsv = async () => {
+    setImportLoading(true);
+    setImportStatus(null);
+    setError(null);
+    try {
+      const resp = await fetch('/datasets/bengaluru_osm_real_hazards.csv');
+      if (!resp.ok) throw new Error('Could not load bundled Bengaluru OSM CSV');
+      const blob = await resp.blob();
+      const csvFile = new File([blob], 'bengaluru_osm_real_hazards.csv', { type: 'text/csv' });
+      const res = await api.importDataset({
+        file: csvFile,
+        target_type: 'HAZARDS',
+        data_source_label: 'OpenStreetMap Overpass (Bengaluru Live)',
+        clear_demo: clearDemoOnImport,
+      });
+      setImportStatus(
+        `Loaded ${res.inserted} real Bengaluru OpenStreetMap hazard(s) from ${res.filename} ` +
+          `(${res.skipped_duplicates} already imported).`
+      );
+      setNotice(`Imported ${res.inserted} real Bengaluru OSM road hazards onto the live map.`);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not import Bengaluru OSM CSV');
+    } finally {
+      setImportLoading(false);
+    }
+  };
+
   const handleCreateZone = async (e: React.FormEvent) => {
     e.preventDefault();
     setError(null);
@@ -608,18 +636,36 @@ export const AdminDashboardPage: React.FC = () => {
                     <FileUp className="w-3.5 h-3.5 text-emerald-500" />
                     Import Real CSV / GeoJSON Dataset
                   </h3>
-                  <button
-                    type="button"
-                    onClick={async () => {
-                      const res = await api.clearDemoData();
-                      setImportStatus(`Cleared ${res.deleted_demo_hazards} demo hazard(s).`);
-                      await loadAdminData();
-                    }}
-                    className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/30 text-red-700 dark:text-red-300 text-[11px] font-semibold"
-                  >
-                    <Trash2 className="w-3 h-3" />
-                    Clear Demo Seed
-                  </button>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={importLoading}
+                      onClick={handleLoadRealBengaluruCsv}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/35 text-pink-700 dark:text-pink-300 text-[11px] font-semibold disabled:opacity-50"
+                    >
+                      Load Real Bengaluru OSM CSV (23 Roads)
+                    </button>
+                    <a
+                      href="/datasets/bengaluru_osm_real_hazards.csv"
+                      download="bengaluru_osm_real_hazards.csv"
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white dark:bg-[#121a2f] border border-slate-300 dark:border-slate-700 text-slate-700 dark:text-slate-300 text-[11px] font-medium hover:underline"
+                    >
+                      <Download className="w-3 h-3" />
+                      Download CSV
+                    </a>
+                    <button
+                      type="button"
+                      onClick={async () => {
+                        const res = await api.clearDemoData();
+                        setImportStatus(`Cleared ${res.deleted_demo_hazards} demo hazard(s).`);
+                        await loadAdminData();
+                      }}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-red-500/15 border border-red-500/30 text-red-700 dark:text-red-300 text-[11px] font-semibold"
+                    >
+                      <Trash2 className="w-3 h-3" />
+                      Clear Demo Seed
+                    </button>
+                  </div>
                 </div>
                 <div className="grid sm:grid-cols-3 gap-2.5">
                   <select
