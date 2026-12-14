@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session, joinedload
 from ..config import get_settings
 from ..database import get_db
 from ..models import (
+    HazardCategory,
     HazardReport,
     NGONotification,
     PartnerDispatch,
@@ -423,6 +424,7 @@ async def dispatch_hazard_to_partner(
 @router.get("/open311/requests.json")
 def open311_georeport_feed(
     verified_only: bool = Query(default=False),
+    include_traffic_calming: bool = Query(default=False),
     limit: int = Query(default=100, ge=1, le=500),
     db: Session = Depends(get_db),
 ):
@@ -433,6 +435,8 @@ def open311_georeport_feed(
     query = db.query(HazardReport).filter(
         HazardReport.repair_status.notin_([RepairStatus.REJECTED, RepairStatus.DUPLICATE])
     )
+    if not include_traffic_calming:
+        query = query.filter(HazardReport.hazard_type != HazardCategory.SPEED_BREAKER)
     if verified_only:
         query = query.filter(HazardReport.verification_status == VerificationStatus.VERIFIED)
     hazards = query.order_by(HazardReport.risk_score.desc(), HazardReport.created_at.desc()).limit(limit).all()
@@ -464,6 +468,7 @@ def open311_georeport_feed(
 @router.get("/partner-feed.geojson")
 def partner_geojson_feed(
     verified_only: bool = Query(default=False),
+    include_traffic_calming: bool = Query(default=False),
     limit: int = Query(default=200, ge=1, le=1000),
     db: Session = Depends(get_db),
 ):
@@ -473,6 +478,8 @@ def partner_geojson_feed(
     query = db.query(HazardReport).filter(
         HazardReport.repair_status.notin_([RepairStatus.REJECTED, RepairStatus.DUPLICATE])
     )
+    if not include_traffic_calming:
+        query = query.filter(HazardReport.hazard_type != HazardCategory.SPEED_BREAKER)
     if verified_only:
         query = query.filter(HazardReport.verification_status == VerificationStatus.VERIFIED)
     hazards = query.order_by(HazardReport.risk_score.desc()).limit(limit).all()

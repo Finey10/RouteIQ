@@ -46,7 +46,7 @@ function promptForCategory(cat: HazardCategory): string {
     case 'POTHOLE':
       return 'Warning. Pothole reported ahead.';
     case 'SPEED_BREAKER':
-      return 'Caution. Speed breaker ahead.';
+      return 'Caution. Unmarked speed bump ahead.';
     case 'WATERLOGGING':
       return 'Caution. Waterlogging reported ahead.';
     case 'DAMAGED_ROAD':
@@ -891,10 +891,10 @@ export const CommuterMapPage: React.FC = () => {
           >
             <option value="ALL">{t.map.allCategories}</option>
             <option value="POTHOLE">Potholes</option>
-            <option value="SPEED_BREAKER">Speed Breakers</option>
             <option value="WATERLOGGING">Waterlogging</option>
             <option value="DAMAGED_ROAD">Damaged Roads</option>
             <option value="BROKEN_SURFACE">Broken Surfaces</option>
+            <option value="SPEED_BREAKER">Unmarked Bumps (OSM Info)</option>
           </select>
         </div>
         <div className="flex flex-wrap gap-3 text-xs text-slate-700 dark:text-slate-300">

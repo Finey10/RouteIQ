@@ -286,10 +286,10 @@ export const ReportHazardPage: React.FC = () => {
                   className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white"
                 >
                   <option value="POTHOLE">Pothole</option>
-                  <option value="SPEED_BREAKER">Speed Breaker</option>
                   <option value="WATERLOGGING">Waterlogging</option>
                   <option value="DAMAGED_ROAD">Damaged Road</option>
                   <option value="BROKEN_SURFACE">Broken Surface</option>
+                  <option value="SPEED_BREAKER">Unmarked / Dangerous Speed Bump (Caution Info)</option>
                 </select>
               </div>
               <div>

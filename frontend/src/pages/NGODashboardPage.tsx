@@ -109,7 +109,9 @@ export const NGODashboardPage: React.FC = () => {
       setNotifications(notifFeed.notifications);
       setUnreadCount(notifFeed.unread_count);
       setDispatchPartnerId((prev) => prev || partnerList[0]?.id || 0);
-      setDispatchHazardId((prev) => prev || haz[0]?.id || 0);
+      setDispatchHazardId(
+        (prev) => prev || haz.find((h) => h.hazard_type !== 'SPEED_BREAKER')?.id || haz[0]?.id || 0
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load NGO dashboard');
     }
@@ -327,6 +329,8 @@ export const NGODashboardPage: React.FC = () => {
       </Layout>
     );
   }
+
+  const repairableHazards = hazards.filter((h) => h.hazard_type !== 'SPEED_BREAKER');
 
   return (
     <Layout>
@@ -601,14 +605,17 @@ export const NGODashboardPage: React.FC = () => {
 
         {/* Verification & Dispatch Table */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] overflow-hidden">
-          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex items-center justify-between">
+          <div className="px-5 py-4 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2">
             <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
-              Hazard Verification &amp; Maintenance Queue ({hazards.length})
+              Hazard Verification &amp; Maintenance Queue ({repairableHazards.length})
             </h2>
+            <span className="text-[11px] text-slate-500 dark:text-slate-400">
+              Speed bumps (OSM info cues) are excluded from road-repair escalation
+            </span>
           </div>
 
           <div className="divide-y divide-slate-800">
-            {hazards.map((h) => {
+            {repairableHazards.map((h) => {
               const isPending = [
                 'NEW_REPORT',
                 'AI_ANALYSED',
@@ -984,18 +991,18 @@ export const NGODashboardPage: React.FC = () => {
           </div>
 
           {/* Escalate Hazard to Partner Bar */}
-          {partners.length > 0 && hazards.length > 0 && (
+          {partners.length > 0 && repairableHazards.length > 0 && (
             <div className="p-4 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-200 dark:border-slate-800 space-y-3">
               <div className="text-xs font-semibold text-slate-900 dark:text-white">
                 Escalate Hazard Ticket to Partner NGO / CSR Company
               </div>
               <div className="grid sm:grid-cols-12 gap-2.5">
                 <select
-                  value={dispatchHazardId || hazards[0]?.id}
+                  value={dispatchHazardId || repairableHazards[0]?.id}
                   onChange={(e) => setDispatchHazardId(Number(e.target.value))}
                   className="sm:col-span-4 px-3 py-2 rounded-lg bg-white dark:bg-[#121a2f] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
                 >
-                  {hazards.map((h) => (
+                  {repairableHazards.map((h) => (
                     <option key={h.id} value={h.id}>
                       #{h.id} • {h.location_name} (Risk {h.risk_score.toFixed(0)})
                     </option>

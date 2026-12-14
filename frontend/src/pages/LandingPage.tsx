@@ -205,7 +205,7 @@ export const LandingPage: React.FC = () => {
               </h1>
 
               <p className="text-base sm:text-lg font-medium text-slate-700 dark:text-pink-200/90">
-                Spot potholes, waterlogging, and unmarked speed breakers ahead of time.
+                Spot potholes, waterlogging, and damaged roads ahead of time.
               </p>
 
               <p className="font-mono text-xs sm:text-sm text-slate-600 dark:text-slate-300/90 leading-relaxed max-w-xl">

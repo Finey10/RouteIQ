@@ -3,7 +3,7 @@ import type { HazardCategory, RepairStatus, SeverityLevel } from '../types';
 
 export const CATEGORY_LABELS: Record<HazardCategory, string> = {
   POTHOLE: 'Pothole',
-  SPEED_BREAKER: 'Speed Breaker',
+  SPEED_BREAKER: 'Unmarked / Dangerous Bump',
   WATERLOGGING: 'Waterlogging',
   DAMAGED_ROAD: 'Damaged Road',
   BROKEN_SURFACE: 'Broken Surface',

@@ -144,7 +144,7 @@ export const TRANSLATIONS: Record<LanguageCode, TranslationDict> = {
         'Compare OpenStreetMap/OSRM route alternatives by distance, estimated travel time, and known road hazards along the corridor.',
       pillar2Title: 'Hands-Free Voice Warnings',
       pillar2Desc:
-        'Configurable browser Speech Synthesis alerts warn riders before potholes and unmarked speed breakers without repeating alerts.',
+        'Configurable browser Speech Synthesis alerts warn riders before potholes, waterlogging, and unmarked bumps without repeating alerts.',
       pillar3Title: 'YOLO + OpenCV Analysis',
       pillar3Desc:
         'Modular computer-vision service detects potholes with bounding boxes and transparently falls back to labelled simulation when weights are absent.',
