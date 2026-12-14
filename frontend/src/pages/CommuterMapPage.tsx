@@ -623,13 +623,17 @@ export const CommuterMapPage: React.FC = () => {
       ]);
 
       const pct = Math.round(detectRes.confidence_score * 100);
-      const passedYolo = detectRes.detections.length > 0 && detectRes.confidence_score >= 0.3;
+      const passedYolo =
+        detectRes.detections.length > 0 &&
+        (detectRes.is_simulated
+          ? detectRes.confidence_score >= 0.55
+          : detectRes.confidence_score >= 0.35);
 
       if (!passedYolo) {
         setSnapCard({
           status: 'low_confidence',
-          title: 'Road Defect Not Confirmed by AI',
-          message: `YOLO accuracy check returned ${pct}% (${detectRes.model_status}). Auto-pinning skipped to keep map data clean — review manually if needed.`,
+          title: 'Not Confirmed as a Road Pothole',
+          message: `AI accuracy check returned ${pct}% (${detectRes.model_status}). Auto-pinning skipped so non-road photos don't pollute the map.`,
           confidencePct: pct,
           isSimulated: detectRes.is_simulated,
           imageUrl: uploadRes.image_url,
@@ -643,6 +647,7 @@ export const CommuterMapPage: React.FC = () => {
       const safetyNote = coords.speedAdvisory
         ? '1-Tap Mobile Snap (Moving GPS speed detected — capture safely as passenger/parked only).'
         : '1-Tap Mobile Snap ("One click can save your life" • Passenger/parked capture).';
+      const engineLabel = detectRes.is_simulated ? 'OpenCV Surface Scan (Simulated)' : 'YOLO-verified';
 
       const created = await api.createHazard({
         hazard_type: detectRes.suggested_category,
@@ -650,7 +655,7 @@ export const CommuterMapPage: React.FC = () => {
         longitude: coords.lng,
         location_name: `1-Tap Snap (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
         area_name: 'Mobile Field Capture',
-        description: `YOLO-verified ${CATEGORY_LABELS[detectRes.suggested_category]} (${pct}% confidence, ${detectRes.model_status}). Saved for Admin & NGO export.`,
+        description: `${engineLabel} ${CATEGORY_LABELS[detectRes.suggested_category]} (${pct}% confidence, ${detectRes.model_status}). Saved for Admin & NGO export.`,
         notes: safetyNote,
         severity: detectRes.suggested_severity,
         confidence_score: detectRes.confidence_score,

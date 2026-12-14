@@ -102,6 +102,20 @@ class HazardDetectorService:
             "mean_brightness": round(mean_brightness, 1),
         }
 
+    def _is_road_like_roi(self, img: np.ndarray) -> bool:
+        """
+        Check whether the lower road region looks like low-saturation pavement/asphalt
+        rather than bright colorful indoor scenes, desks, or human portraits.
+        """
+        height = img.shape[0]
+        roi = img[int(height * 0.28) :, :]
+        if roi.size == 0:
+            return False
+        hsv = cv2.cvtColor(roi, cv2.COLOR_BGR2HSV)
+        mean_sat = float(np.mean(hsv[:, :, 1]))
+        low_sat_ratio = float(np.mean(hsv[:, :, 1] < 65))
+        return mean_sat <= 75.0 and low_sat_ratio >= 0.52
+
     def _run_yolo_inference(
         self,
         img: np.ndarray,
@@ -156,14 +170,32 @@ class HazardDetectorService:
                             suggested_cat = HazardCategory.POTHOLE
 
             if not detections:
-                return self._run_simulated_fallback(
-                    img,
-                    width,
-                    height,
-                    opencv_metrics,
-                    start_ts,
-                    yolo_no_hit=True,
-                )
+                if self._is_road_like_roi(img):
+                    return self._run_simulated_fallback(
+                        img,
+                        width,
+                        height,
+                        opencv_metrics,
+                        start_ts,
+                        yolo_no_hit=True,
+                    )
+                elapsed_ms = round((time.perf_counter() - start_ts) * 1000, 1)
+                return {
+                    "model_status": "YOLO_LIVE",
+                    "is_simulated": False,
+                    "disclaimer": (
+                        "YOLO_LIVE inspected the photo and detected 0 potholes "
+                        "(scene appears non-road or contains no visible pothole)."
+                    ),
+                    "suggested_category": HazardCategory.POTHOLE,
+                    "suggested_severity": SeverityLevel.LOW,
+                    "confidence_score": 0.0,
+                    "detections": [],
+                    "image_width": width,
+                    "image_height": height,
+                    "processing_ms": elapsed_ms,
+                    "opencv_metrics": opencv_metrics,
+                }
 
             detections.sort(key=lambda d: d["confidence"], reverse=True)
             elapsed_ms = round((time.perf_counter() - start_ts) * 1000, 1)
@@ -201,6 +233,25 @@ class HazardDetectorService:
         Transparent OpenCV contour-based candidate detector + labelled simulated fallback.
         Never claims to be a trained multi-class hazard classifier.
         """
+        if not self._is_road_like_roi(img):
+            elapsed_ms = round((time.perf_counter() - start_ts) * 1000, 1)
+            return {
+                "model_status": "FALLBACK_SIMULATED",
+                "is_simulated": True,
+                "disclaimer": (
+                    "No road-surface pavement detected (scene appears colorful/indoor or non-road). "
+                    "Zero road hazards flagged."
+                ),
+                "suggested_category": HazardCategory.POTHOLE,
+                "suggested_severity": SeverityLevel.LOW,
+                "confidence_score": 0.0,
+                "detections": [],
+                "image_width": width,
+                "image_height": height,
+                "processing_ms": elapsed_ms,
+                "opencv_metrics": opencv_metrics,
+            }
+
         gray = cv2.cvtColor(img, cv2.COLOR_BGR2GRAY)
         # Focus on lower 70% of image where road surface typically appears
         roi_y_start = int(height * 0.28)
