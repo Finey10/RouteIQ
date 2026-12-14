@@ -103,3 +103,30 @@ def test_csv_and_geojson_dataset_importer_and_clear_demo(client):
     assert len(zones) == 1
     assert zones[0]["is_demo"] is False
     assert zones[0]["name"] == "ORR Mahadevapura Merge"
+
+
+def test_admin_dataset_export_csv_and_geojson(client):
+    commuter_tok = _login(client, "commuter@aegis.demo")
+    admin_tok = _login(client, "admin@aegis.demo")
+
+    denied = client.get(
+        "/api/admin/export-dataset?format=csv",
+        headers={"Authorization": f"Bearer {commuter_tok}"},
+    )
+    assert denied.status_code == 403
+
+    csv_resp = client.get(
+        "/api/admin/export-dataset?format=csv",
+        headers={"Authorization": f"Bearer {admin_tok}"},
+    )
+    assert csv_resp.status_code == 200
+    assert "hazard_type,severity,risk_score,latitude,longitude" in csv_resp.text
+
+    gj_resp = client.get(
+        "/api/admin/export-dataset?format=geojson",
+        headers={"Authorization": f"Bearer {admin_tok}"},
+    )
+    assert gj_resp.status_code == 200
+    fc = gj_resp.json()
+    assert fc["type"] == "FeatureCollection"
+    assert len(fc["features"]) >= 1

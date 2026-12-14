@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Database, FileUp, Globe, Plus, Radio, Server, ShieldCheck, Trash2 } from 'lucide-react';
+import { Database, Download, FileUp, Globe, Plus, Radio, Server, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
@@ -394,6 +394,32 @@ export const AdminDashboardPage: React.FC = () => {
               {importStatus}
             </div>
           )}
+
+          <div className="pt-3 border-t border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-3">
+            <div className="text-xs text-slate-600 dark:text-slate-400">
+              Export collected mobile snap photos, GPS coordinates &amp; YOLO confidence scores:
+            </div>
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => api.downloadExportedDataset('csv').catch((e) => setError(String(e)))}
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 border border-slate-300 dark:border-slate-700 text-xs font-semibold text-slate-800 dark:text-slate-200"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export CSV
+              </button>
+              <button
+                type="button"
+                onClick={() =>
+                  api.downloadExportedDataset('geojson').catch((e) => setError(String(e)))
+                }
+                className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-pink-500/15 hover:bg-pink-500/25 border border-pink-500/35 text-xs font-semibold text-pink-700 dark:text-pink-300"
+              >
+                <Download className="w-3.5 h-3.5" />
+                Export GeoJSON
+              </button>
+            </div>
+          </div>
         </form>
 
         {/* User Role Management */}

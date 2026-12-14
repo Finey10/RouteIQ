@@ -1,5 +1,8 @@
+import csv
+import io
+import json
 from typing import List
-from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Response, UploadFile, status
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -128,3 +131,110 @@ async def import_real_dataset(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail=f"Could not parse dataset: {exc}",
         )
+
+
+@router.get("/export-dataset")
+def export_collected_dataset(
+    format: str = Query(default="geojson", pattern="^(geojson|csv)$"),
+    include_demo: bool = Query(default=True),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.ADMIN, UserRole.NGO_COORDINATOR)),
+):
+    """
+    Export collected and AI-verified hazard data (including 1-tap mobile photos,
+    GPS coordinates, and YOLO confidence scores) for B2B / NGO / civic handoff.
+    """
+    query = db.query(HazardReport)
+    if not include_demo:
+        query = query.filter(HazardReport.is_demo.is_(False))
+    rows = query.order_by(HazardReport.created_at.desc()).all()
+
+    if format == "csv":
+        buf = io.StringIO()
+        writer = csv.writer(buf)
+        writer.writerow(
+            [
+                "id",
+                "hazard_type",
+                "severity",
+                "risk_score",
+                "latitude",
+                "longitude",
+                "location_name",
+                "area_name",
+                "confidence_score",
+                "ai_is_simulated",
+                "verification_status",
+                "repair_status",
+                "report_count",
+                "image_url",
+                "data_source",
+                "is_demo",
+                "created_at",
+            ]
+        )
+        for h in rows:
+            writer.writerow(
+                [
+                    h.id,
+                    h.hazard_type.value,
+                    h.severity.value,
+                    h.risk_score,
+                    h.latitude,
+                    h.longitude,
+                    h.location_name,
+                    h.area_name,
+                    h.confidence_score if h.confidence_score is not None else "",
+                    h.ai_is_simulated,
+                    h.verification_status.value,
+                    h.repair_status.value,
+                    h.report_count,
+                    h.image_url or "",
+                    h.data_source.value,
+                    h.is_demo,
+                    h.created_at.isoformat() if h.created_at else "",
+                ]
+            )
+        return Response(
+            content=buf.getvalue(),
+            media_type="text/csv",
+            headers={"Content-Disposition": 'attachment; filename="aegis_road_hazards.csv"'},
+        )
+
+    fc = {
+        "type": "FeatureCollection",
+        "metadata": {
+            "source": "Aegis Road Intelligence Platform",
+            "exported_count": len(rows),
+        },
+        "features": [
+            {
+                "type": "Feature",
+                "id": h.id,
+                "geometry": {"type": "Point", "coordinates": [h.longitude, h.latitude]},
+                "properties": {
+                    "id": h.id,
+                    "hazard_type": h.hazard_type.value,
+                    "severity": h.severity.value,
+                    "risk_score": h.risk_score,
+                    "location_name": h.location_name,
+                    "area_name": h.area_name,
+                    "confidence_score": h.confidence_score,
+                    "ai_is_simulated": h.ai_is_simulated,
+                    "verification_status": h.verification_status.value,
+                    "repair_status": h.repair_status.value,
+                    "report_count": h.report_count,
+                    "image_url": h.image_url,
+                    "data_source": h.data_source.value,
+                    "is_demo": h.is_demo,
+                    "created_at": h.created_at.isoformat() if h.created_at else None,
+                },
+            }
+            for h in rows
+        ],
+    }
+    return Response(
+        content=json.dumps(fc, indent=2),
+        media_type="application/geo+json",
+        headers={"Content-Disposition": 'attachment; filename="aegis_road_hazards.geojson"'},
+    )

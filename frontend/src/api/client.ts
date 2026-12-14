@@ -381,6 +381,28 @@ export const api = {
     });
   },
 
+  downloadExportedDataset: async (format: 'csv' | 'geojson', includeDemo = true) => {
+    const token = getStoredToken();
+    const res = await fetch(
+      `${API_BASE}/admin/export-dataset?format=${format}&include_demo=${includeDemo}`,
+      {
+        headers: token ? { Authorization: `Bearer ${token}` } : {},
+      }
+    );
+    if (!res.ok) {
+      throw new Error(`Export failed (${res.status})`);
+    }
+    const blob = await res.blob();
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `aegis_road_hazards.${format}`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  },
+
   // Hazard Intelligence Agent
   getAgentTools: () => request<AgentToolDefinition[]>('/agent/tools'),
 

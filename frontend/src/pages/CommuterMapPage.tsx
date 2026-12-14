@@ -2,10 +2,12 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom';
 import {
   AlertTriangle,
+  Camera,
   CheckCircle2,
   ChevronDown,
   ChevronUp,
   Filter,
+  Loader2,
   MapPin,
   Navigation,
   Play,
@@ -14,9 +16,11 @@ import {
   Route as RouteIcon,
   Search,
   ShieldAlert,
+  Sparkles,
   Square,
   Volume2,
   VolumeX,
+  X,
 } from 'lucide-react';
 import { api } from '../api/client';
 import { HazardCard } from '../components/HazardCard';
@@ -33,6 +37,7 @@ import type {
   RoutePreset,
 } from '../types';
 import { CATEGORY_LABELS, SEVERITY_COLORS } from '../utils/hazardStyles';
+import { compressImageForMobile } from '../utils/imageCompress';
 import { haversineMeters, voiceAlerts } from '../utils/voice';
 
 interface NominatimHit {
@@ -57,7 +62,7 @@ function promptForCategory(cat: HazardCategory): string {
 }
 
 export const CommuterMapPage: React.FC = () => {
-  const { user } = useAuth();
+  const { user, login } = useAuth();
   const { t } = useLanguage();
   const [hazards, setHazards] = useState<HazardReport[]>([]);
   const [segments, setSegments] = useState<RoadSegment[]>([]);
@@ -114,6 +119,22 @@ export const CommuterMapPage: React.FC = () => {
   const [mapCenter, setMapCenter] = useState<[number, number]>([12.953, 77.624]);
   const [error, setError] = useState<string | null>(null);
   const [confirmingId, setConfirmingId] = useState<number | null>(null);
+
+  // 1-Tap Mobile Hazard Snap ("One click can save your life")
+  const snapInputRef = useRef<HTMLInputElement | null>(null);
+  const [snapBusy, setSnapBusy] = useState<boolean>(false);
+  const [snapCard, setSnapCard] = useState<{
+    status: 'pinned' | 'low_confidence' | 'auth_prompt';
+    title: string;
+    message: string;
+    confidencePct?: number;
+    isSimulated?: boolean;
+    hazardId?: number;
+    imageUrl?: string;
+    lat?: number;
+    lng?: number;
+    speedAdvisory?: boolean;
+  } | null>(null);
 
   const loadData = useCallback(async () => {
     try {
@@ -421,6 +442,133 @@ export const CommuterMapPage: React.FC = () => {
     }
   };
 
+  const resolveSnapLocation = (): Promise<{ lat: number; lng: number; speedAdvisory: boolean }> =>
+    new Promise((resolve) => {
+      if (!navigator.geolocation) {
+        const fallback = userPos || mapCenter;
+        resolve({ lat: fallback[0], lng: fallback[1], speedAdvisory: false });
+        return;
+      }
+      navigator.geolocation.getCurrentPosition(
+        (pos) => {
+          const movingFast = Boolean(pos.coords.speed && pos.coords.speed > 4.2);
+          resolve({
+            lat: Number(pos.coords.latitude.toFixed(6)),
+            lng: Number(pos.coords.longitude.toFixed(6)),
+            speedAdvisory: movingFast,
+          });
+        },
+        () => {
+          const fallback = userPos || mapCenter;
+          resolve({ lat: fallback[0], lng: fallback[1], speedAdvisory: false });
+        },
+        { enableHighAccuracy: true, timeout: 4500, maximumAge: 10000 }
+      );
+    });
+
+  const handleOneTapSnapClick = () => {
+    setError(null);
+    if (!user) {
+      setSnapCard({
+        status: 'auth_prompt',
+        title: '1-Tap Sign In & Camera Snap',
+        message:
+          'Sign in with 1 tap as Commuter so your YOLO-verified road photo is pinned on the live map and saved for Admin & NGO review.',
+      });
+      return;
+    }
+    snapInputRef.current?.click();
+  };
+
+  const handleQuickDemoSignInAndSnap = async () => {
+    setError(null);
+    try {
+      await login('commuter@aegis.demo', 'Aegis@123');
+      setSnapCard(null);
+      window.setTimeout(() => snapInputRef.current?.click(), 80);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Quick sign-in failed');
+    }
+  };
+
+  const handleOneTapSnapFile = async (file: File) => {
+    setSnapBusy(true);
+    setError(null);
+    setSnapCard(null);
+    try {
+      const [coords, compressed] = await Promise.all([
+        resolveSnapLocation(),
+        compressImageForMobile(file),
+      ]);
+      const [uploadRes, detectRes] = await Promise.all([
+        api.uploadHazardImage(compressed),
+        api.detectHazardImage(compressed, { latitude: coords.lat, longitude: coords.lng }),
+      ]);
+
+      const pct = Math.round(detectRes.confidence_score * 100);
+      const passedYolo = detectRes.detections.length > 0 && detectRes.confidence_score >= 0.3;
+
+      if (!passedYolo) {
+        setSnapCard({
+          status: 'low_confidence',
+          title: 'Road Defect Not Confirmed by AI',
+          message: `YOLO accuracy check returned ${pct}% (${detectRes.model_status}). Auto-pinning skipped to keep map data clean — review manually if needed.`,
+          confidencePct: pct,
+          isSimulated: detectRes.is_simulated,
+          imageUrl: uploadRes.image_url,
+          lat: coords.lat,
+          lng: coords.lng,
+          speedAdvisory: coords.speedAdvisory,
+        });
+        return;
+      }
+
+      const safetyNote = coords.speedAdvisory
+        ? '1-Tap Mobile Snap (Moving GPS speed detected — capture safely as passenger/parked only).'
+        : '1-Tap Mobile Snap ("One click can save your life" • Passenger/parked capture).';
+
+      const created = await api.createHazard({
+        hazard_type: detectRes.suggested_category,
+        latitude: coords.lat,
+        longitude: coords.lng,
+        location_name: `1-Tap Snap (${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)})`,
+        area_name: 'Mobile Field Capture',
+        description: `YOLO-verified ${CATEGORY_LABELS[detectRes.suggested_category]} (${pct}% confidence, ${detectRes.model_status}). Saved for Admin & NGO export.`,
+        notes: safetyNote,
+        severity: detectRes.suggested_severity,
+        confidence_score: detectRes.confidence_score,
+        ai_is_simulated: detectRes.is_simulated,
+        ai_detections: detectRes.detections,
+        image_url: uploadRes.image_url,
+      });
+
+      await loadData();
+      setUserPos([coords.lat, coords.lng]);
+      setMapCenter([coords.lat, coords.lng]);
+      setMobileSheetOpen(false);
+      if (voiceEnabled) {
+        voiceAlerts.speakRaw('Hazard verified and pinned to map.');
+      }
+      setSnapCard({
+        status: 'pinned',
+        title: `${CATEGORY_LABELS[created.hazard_type]} Pinned (#${created.id})`,
+        message: `AI accuracy ${pct}% (${detectRes.model_status}) at [${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}]. Saved to map & Admin dataset.`,
+        confidencePct: pct,
+        isSimulated: detectRes.is_simulated,
+        hazardId: created.id,
+        imageUrl: uploadRes.image_url,
+        lat: coords.lat,
+        lng: coords.lng,
+        speedAdvisory: coords.speedAdvisory,
+      });
+    } catch (err) {
+      setError(err instanceof Error ? err.message : '1-Tap Snap capture failed');
+    } finally {
+      setSnapBusy(false);
+      if (snapInputRef.current) snapInputRef.current.value = '';
+    }
+  };
+
   const filteredHazards = useMemo(() => {
     return hazards.filter((h) => {
       if (realDataOnly && h.is_demo) return false;
@@ -456,6 +604,33 @@ export const CommuterMapPage: React.FC = () => {
           <Radio className={`w-4 h-4 ${liveRideActive ? 'animate-pulse text-emerald-600 dark:text-emerald-400' : ''}`} />
           {liveRideActive ? 'Live GPS Ride Alerts Active' : 'Start Live Ride Alerts (GPS + Voice)'}
         </button>
+      </div>
+
+      {/* 1-Tap Hazard Snap Card ("One click can save your life") */}
+      <div className="rounded-xl border border-rose-500/30 bg-gradient-to-br from-rose-500/10 to-pink-500/5 p-3 space-y-2">
+        <div className="flex items-center justify-between gap-2">
+          <div>
+            <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+              <Sparkles className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
+              1-Tap Hazard Snap
+            </div>
+            <div className="text-[11px] text-slate-600 dark:text-slate-300">
+              One click can save your life · Camera → GPS → YOLO → Map Pin
+            </div>
+          </div>
+          <button
+            type="button"
+            disabled={snapBusy}
+            onClick={handleOneTapSnapClick}
+            className="shrink-0 min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
+          >
+            {snapBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
+            {snapBusy ? 'Scanning...' : 'Snap Road'}
+          </button>
+        </div>
+        <div className="text-[10px] text-amber-800 dark:text-amber-300">
+          Safety: Passenger / Parked Stop / Dashcam capture only — never snap while steering.
+        </div>
       </div>
 
       {/* Route Planner */}
@@ -1039,6 +1214,112 @@ export const CommuterMapPage: React.FC = () => {
                 <CheckCircle2 className="w-3.5 h-3.5" />
                 Bengaluru Demo Seed Active
               </span>
+            </div>
+          )}
+
+          {/* Hidden Rear-Camera File Input for 1-Tap Mobile Hazard Snap */}
+          <input
+            ref={snapInputRef}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="hidden"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (f) handleOneTapSnapFile(f);
+            }}
+          />
+
+          {/* Floating Mobile 1-Tap Camera Snap Button */}
+          {!mobileSheetOpen && !mapPickTarget && (
+            <button
+              type="button"
+              disabled={snapBusy}
+              onClick={handleOneTapSnapClick}
+              title="One click can save your life — capture road hazard with GPS + YOLO check"
+              className="lg:hidden absolute right-3 bottom-20 z-40 min-h-[48px] px-4 py-2.5 rounded-full bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-xs font-bold shadow-xl shadow-rose-900/40 border border-white/25 flex items-center gap-2 disabled:opacity-60"
+            >
+              {snapBusy ? (
+                <Loader2 className="w-4 h-4 animate-spin" />
+              ) : (
+                <Camera className="w-4 h-4" />
+              )}
+              <span>{snapBusy ? 'YOLO Scanning...' : '1-Tap Snap'}</span>
+            </button>
+          )}
+
+          {/* 1-Tap Snap Status / Result Card */}
+          {snapCard && (
+            <div className="absolute bottom-20 lg:bottom-5 left-3 right-3 lg:left-auto lg:right-4 lg:w-96 z-40 rounded-2xl border border-slate-200 dark:border-slate-700 bg-white/95 dark:bg-[#121a2f]/95 backdrop-blur p-3.5 shadow-2xl space-y-2.5">
+              <div className="flex items-start justify-between gap-2">
+                <div className="flex items-start gap-2.5 min-w-0">
+                  {snapCard.imageUrl && (
+                    <img
+                      src={snapCard.imageUrl}
+                      alt="Captured road hazard"
+                      className="w-14 h-14 rounded-lg object-cover border border-slate-300 dark:border-slate-700 shrink-0"
+                    />
+                  )}
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      <span
+                        className={`w-2 h-2 rounded-full shrink-0 ${
+                          snapCard.status === 'pinned'
+                            ? 'bg-emerald-500'
+                            : snapCard.status === 'low_confidence'
+                            ? 'bg-amber-500'
+                            : 'bg-pink-500'
+                        }`}
+                      />
+                      <span className="truncate">{snapCard.title}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-600 dark:text-slate-300 mt-0.5 leading-snug">
+                      {snapCard.message}
+                    </p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setSnapCard(null)}
+                  className="text-slate-400 hover:text-slate-700 dark:hover:text-white p-0.5 shrink-0"
+                >
+                  <X className="w-4 h-4" />
+                </button>
+              </div>
+
+              {snapCard.speedAdvisory && (
+                <div className="text-[10px] px-2 py-1 rounded bg-amber-500/15 border border-amber-500/30 text-amber-800 dark:text-amber-200">
+                  Moving speed detected — always let a passenger capture or pull over safely.
+                </div>
+              )}
+
+              <div className="flex flex-wrap items-center justify-end gap-2">
+                {snapCard.status === 'auth_prompt' && (
+                  <button
+                    type="button"
+                    onClick={handleQuickDemoSignInAndSnap}
+                    className="px-3 py-1.5 rounded-lg bg-gradient-to-r from-pink-500 to-rose-600 text-white text-xs font-semibold"
+                  >
+                    1-Tap Sign In &amp; Open Camera
+                  </button>
+                )}
+                {snapCard.status === 'low_confidence' && (
+                  <Link
+                    to="/report"
+                    className="px-3 py-1.5 rounded-lg bg-amber-500 text-slate-950 text-xs font-semibold"
+                  >
+                    Review Manually →
+                  </Link>
+                )}
+                {snapCard.hazardId && (
+                  <Link
+                    to={`/hazards/${snapCard.hazardId}`}
+                    className="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-semibold"
+                  >
+                    View Saved Pin #{snapCard.hazardId} →
+                  </Link>
+                )}
+              </div>
             </div>
           )}
 
