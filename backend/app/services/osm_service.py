@@ -44,6 +44,7 @@ async def fetch_osm_features_overpass(
     [out:json][timeout:12];
     (
       node["traffic_calming"~"bump|hump|table|cushion|rumble_strip"]({south},{west},{north},{east});
+      way["smoothness"~"bad|very_bad|horrible|very_horrible|impassable"]["highway"]({south},{west},{north},{east});
       way["surface"~"bad|poor|cobblestone|unpaved|gravel"]["highway"]({south},{west},{north},{east});
     );
     out center 40;

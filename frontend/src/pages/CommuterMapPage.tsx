@@ -94,6 +94,7 @@ export const CommuterMapPage: React.FC = () => {
   const [showZones, setShowZones] = useState<boolean>(true);
   const [showSegments, setShowSegments] = useState<boolean>(true);
   const [quorumOnlyVoice, setQuorumOnlyVoice] = useState<boolean>(false);
+  const [realDataOnly, setRealDataOnly] = useState<boolean>(false);
 
   const [voiceEnabled, setVoiceEnabled] = useState<boolean>(voiceAlerts.isEnabled());
   const [spokenIds, setSpokenIds] = useState<number[]>([]);
@@ -297,9 +298,11 @@ export const CommuterMapPage: React.FC = () => {
         dest_label: destPoint.label,
       });
       setRouteResult(res);
-      setSelectedRouteIdx(0);
-      if (res.routes[0]?.geometry?.[0]) {
-        setMapCenter(res.routes[0].geometry[0]);
+      const bestIdx = res.recommended_route_index ?? res.routes[0]?.route_index ?? 0;
+      setSelectedRouteIdx(bestIdx);
+      const chosenRt = res.routes.find((r) => r.route_index === bestIdx) || res.routes[0];
+      if (chosenRt?.geometry?.[0]) {
+        setMapCenter(chosenRt.geometry[0]);
       }
       if (typeof window !== 'undefined' && window.innerWidth < 1024) {
         setMobileSheetOpen(true);
@@ -420,11 +423,22 @@ export const CommuterMapPage: React.FC = () => {
 
   const filteredHazards = useMemo(() => {
     return hazards.filter((h) => {
+      if (realDataOnly && h.is_demo) return false;
       if (!showResolved && h.repair_status === 'RESOLVED') return false;
       if (categoryFilter !== 'ALL' && h.hazard_type !== categoryFilter) return false;
       return true;
     });
-  }, [hazards, categoryFilter, showResolved]);
+  }, [hazards, categoryFilter, showResolved, realDataOnly]);
+
+  const filteredSegments = useMemo(
+    () => (realDataOnly ? segments.filter((s) => !s.is_demo) : segments),
+    [segments, realDataOnly]
+  );
+
+  const filteredZones = useMemo(
+    () => (realDataOnly ? zones.filter((z) => !z.is_demo) : zones),
+    [zones, realDataOnly]
+  );
 
   const panelBody = (
     <div className="p-4 space-y-4">
@@ -655,6 +669,52 @@ export const CommuterMapPage: React.FC = () => {
             {routeResult.provider_note}
           </div>
 
+          {/* Quick 1-Tap Path Mode Selector: Optimal / Safest / Fastest */}
+          <div className="grid grid-cols-3 gap-1.5">
+            {(
+              [
+                {
+                  key: 'optimal',
+                  label: 'Most Optimal',
+                  match: routeResult.routes.find((r) => r.is_optimal) || routeResult.routes[0],
+                },
+                {
+                  key: 'safest',
+                  label: 'Safest',
+                  match: routeResult.routes.find((r) => r.is_safest) || routeResult.routes[0],
+                },
+                {
+                  key: 'fastest',
+                  label: 'Fastest',
+                  match: routeResult.routes.find((r) => r.is_fastest) || routeResult.routes[0],
+                },
+              ] as const
+            ).map((btn) => {
+              const isSelected = btn.match && btn.match.route_index === selectedRouteIdx;
+              return (
+                <button
+                  key={btn.key}
+                  type="button"
+                  onClick={() => {
+                    if (!btn.match) return;
+                    stopSimRide();
+                    setSelectedRouteIdx(btn.match.route_index);
+                    voiceAlerts.resetSession();
+                    setSpokenIds([]);
+                    setSimRiderPos(null);
+                  }}
+                  className={`py-2 px-2 rounded-lg text-[11px] font-semibold border transition-colors ${
+                    isSelected
+                      ? 'bg-pink-600 border-pink-500 text-white'
+                      : 'bg-white dark:bg-[#121a2f] border-slate-200 dark:border-slate-800 text-slate-700 dark:text-slate-300 hover:border-pink-400/50'
+                  }`}
+                >
+                  {btn.label}
+                </button>
+              );
+            })}
+          </div>
+
           <div className="space-y-2">
             {routeResult.routes.map((rt) => {
               const selected = rt.route_index === selectedRouteIdx;
@@ -674,15 +734,32 @@ export const CommuterMapPage: React.FC = () => {
                       : 'bg-white dark:bg-[#121a2f] border-slate-200 dark:border-slate-800 hover:border-slate-300 dark:border-slate-700'
                   }`}
                 >
-                  <div className="flex items-center justify-between">
-                    <span className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
-                      <RouteIcon className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400" />
-                      {rt.label}
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-slate-900 dark:text-white flex items-center gap-1.5 min-w-0 truncate">
+                      <RouteIcon className="w-3.5 h-3.5 text-pink-600 dark:text-pink-400 shrink-0" />
+                      <span className="truncate">{rt.label}</span>
                     </span>
-                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200">
+                    <span className="text-xs font-semibold text-slate-800 dark:text-slate-200 shrink-0">
                       {(rt.distance_meters / 1000).toFixed(1)} km •{' '}
                       {Math.round(rt.duration_seconds / 60)} min
                     </span>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5 mt-1.5">
+                    {rt.is_optimal && (
+                      <span className="px-1.5 py-0.5 rounded bg-pink-500/15 text-pink-700 dark:text-pink-300 border border-pink-500/30 text-[10px] font-bold">
+                        OPTIMAL
+                      </span>
+                    )}
+                    {rt.is_safest && (
+                      <span className="px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30 text-[10px] font-bold">
+                        SAFEST
+                      </span>
+                    )}
+                    {rt.is_fastest && (
+                      <span className="px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-700 dark:text-sky-300 border border-sky-500/30 text-[10px] font-bold">
+                        FASTEST
+                      </span>
+                    )}
                   </div>
                   <div className="flex items-center justify-between mt-1.5 text-[11px]">
                     <span
@@ -860,6 +937,18 @@ export const CommuterMapPage: React.FC = () => {
             />
             Quorum Voice Filter (2+ / Verified)
           </label>
+          <label
+            className="flex items-center gap-1.5 cursor-pointer text-emerald-700 dark:text-emerald-300"
+            title="Hide seeded DEMO pins and show only real imported/community/OSM data"
+          >
+            <input
+              type="checkbox"
+              checked={realDataOnly}
+              onChange={(e) => setRealDataOnly(e.target.checked)}
+              className="rounded border-slate-300 dark:border-slate-700"
+            />
+            Real Data Only (Hide Demo)
+          </label>
         </div>
       </div>
 
@@ -890,8 +979,8 @@ export const CommuterMapPage: React.FC = () => {
         <section className="flex-1 relative h-full w-full">
           <RouteMap
             hazards={filteredHazards}
-            segments={showSegments ? segments : []}
-            accidentZones={showZones ? zones : []}
+            segments={showSegments ? filteredSegments : []}
+            accidentZones={showZones ? filteredZones : []}
             routes={routeResult?.routes || []}
             selectedRouteIndex={selectedRouteIdx}
             onSelectRoute={setSelectedRouteIdx}

@@ -176,6 +176,11 @@ export interface RouteHazardSummary {
 export interface RouteAlternative {
   route_index: number;
   label: string;
+  route_badge?: 'OPTIMAL' | 'SAFEST' | 'FASTEST' | 'ALTERNATIVE';
+  is_optimal?: boolean;
+  is_safest?: boolean;
+  is_fastest?: boolean;
+  optimal_score?: number;
   provider: string;
   is_fallback: boolean;
   distance_meters: number;
@@ -193,6 +198,7 @@ export interface RouteComparisonResponse {
   source_label: string;
   dest_label: string;
   provider_note: string;
+  recommended_route_index?: number;
   routes: RouteAlternative[];
 }
 

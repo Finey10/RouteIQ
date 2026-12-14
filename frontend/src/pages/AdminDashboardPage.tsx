@@ -1,6 +1,6 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Database, Globe, Plus, Radio, Server, ShieldCheck } from 'lucide-react';
+import { Database, FileUp, Globe, Plus, Radio, Server, ShieldCheck, Trash2 } from 'lucide-react';
 import { api } from '../api/client';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
@@ -21,6 +21,12 @@ export const AdminDashboardPage: React.FC = () => {
   const [osmLoading, setOsmLoading] = useState(false);
   const [webhookStatus, setWebhookStatus] = useState<string | null>(null);
   const [webhookLoading, setWebhookLoading] = useState(false);
+  const [importTarget, setImportTarget] = useState<'HAZARDS' | 'ACCIDENT_ZONES'>('HAZARDS');
+  const [importSource, setImportSource] = useState('OpenStreetMap Overpass Turbo / OpenCity.in');
+  const [clearDemoOnImport, setClearDemoOnImport] = useState(false);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importLoading, setImportLoading] = useState(false);
+  const [importStatus, setImportStatus] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const [zoneName, setZoneName] = useState('');
@@ -98,6 +104,49 @@ export const AdminDashboardPage: React.FC = () => {
       setError(err instanceof Error ? err.message : 'Webhook test failed');
     } finally {
       setWebhookLoading(false);
+    }
+  };
+
+  const handleClearDemo = async () => {
+    setError(null);
+    setImportStatus(null);
+    try {
+      const res = await api.clearDemoData();
+      setImportStatus(
+        `Cleared DEMO records: ${res.deleted_demo_hazards} hazards, ${res.deleted_demo_segments} segments, ${res.deleted_demo_zones} zones.`
+      );
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear demo data');
+    }
+  };
+
+  const handleImportDataset = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!importFile) {
+      setError('Select a .csv, .geojson, or .json dataset file first.');
+      return;
+    }
+    setImportLoading(true);
+    setImportStatus(null);
+    setError(null);
+    try {
+      const res = await api.importDataset({
+        file: importFile,
+        target_type: importTarget,
+        data_source_label: importSource,
+        clear_demo: clearDemoOnImport,
+      });
+      setImportStatus(
+        `Imported ${res.inserted} real ${res.target_type.toLowerCase()} record(s) from ${res.filename} ` +
+          `(parsed ${res.parsed_records}, skipped ${res.skipped_duplicates} duplicates, ${res.skipped_invalid_rows} invalid).`
+      );
+      setImportFile(null);
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Dataset import failed');
+    } finally {
+      setImportLoading(false);
     }
   };
 
@@ -252,6 +301,100 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           )}
         </div>
+
+        {/* Real Data CSV / GeoJSON Importer (Round 2) */}
+        <form
+          onSubmit={handleImportDataset}
+          className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-5 space-y-4"
+        >
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <FileUp className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                Real Data CSV / GeoJSON Importer (Round 2)
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                Import real online exports from{' '}
+                <code className="text-slate-800 dark:text-slate-200">overpass-turbo.eu</code>{' '}
+                (GeoJSON), <code className="text-slate-800 dark:text-slate-200">data.opencity.in</code>{' '}
+                (BBMP Pothole CSV), or <code className="text-slate-800 dark:text-slate-200">data.gov.in</code>{' '}
+                (Accident Blackspots CSV). All imported records are marked <strong className="text-emerald-600 dark:text-emerald-400">Real Data (is_demo=false)</strong>.
+              </p>
+            </div>
+            <button
+              type="button"
+              onClick={handleClearDemo}
+              className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-700 dark:text-red-300 text-xs font-semibold"
+            >
+              <Trash2 className="w-3.5 h-3.5" />
+              Clear DEMO Data
+            </button>
+          </div>
+
+          <div className="grid md:grid-cols-3 gap-3">
+            <div>
+              <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
+                Dataset File (.csv, .geojson, .json)
+              </label>
+              <input
+                type="file"
+                accept=".csv,.geojson,.json"
+                onChange={(e) => setImportFile(e.target.files?.[0] || null)}
+                className="w-full px-2.5 py-1.5 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+            <div>
+              <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
+                Import Target
+              </label>
+              <select
+                value={importTarget}
+                onChange={(e) => setImportTarget(e.target.value as 'HAZARDS' | 'ACCIDENT_ZONES')}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+              >
+                <option value="HAZARDS">Road Hazards (Map Markers)</option>
+                <option value="ACCIDENT_ZONES">Historical Accident Zones</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[11px] text-slate-600 dark:text-slate-400 mb-1">
+                Source Citation Label
+              </label>
+              <input
+                type="text"
+                required
+                value={importSource}
+                onChange={(e) => setImportSource(e.target.value)}
+                className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-xs text-slate-900 dark:text-white"
+              />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <label className="flex items-center gap-2 text-xs text-slate-700 dark:text-slate-300 cursor-pointer">
+              <input
+                type="checkbox"
+                checked={clearDemoOnImport}
+                onChange={(e) => setClearDemoOnImport(e.target.checked)}
+                className="rounded border-slate-300 dark:border-slate-700"
+              />
+              Replace/Clear seeded DEMO markers when importing
+            </label>
+            <button
+              type="submit"
+              disabled={importLoading || !importFile}
+              className="px-4 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-semibold disabled:opacity-50"
+            >
+              {importLoading ? 'Importing Dataset...' : 'Import Real Dataset'}
+            </button>
+          </div>
+
+          {importStatus && (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-700 dark:text-emerald-300">
+              {importStatus}
+            </div>
+          )}
+        </form>
 
         {/* User Role Management */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] overflow-hidden">

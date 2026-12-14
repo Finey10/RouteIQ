@@ -1,5 +1,5 @@
 from typing import List
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Depends, File, Form, HTTPException, UploadFile, status
 from sqlalchemy.orm import Session
 
 from ..config import get_settings
@@ -9,6 +9,7 @@ from ..schemas import AdminRoleUpdate, UserOut
 from ..security import require_roles
 from ..seed import seed_demo_data
 from ..services.ai_detector import detector_service
+from ..services.dataset_importer import clear_demo_records, import_dataset_to_db
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
 settings = get_settings()
@@ -70,3 +71,60 @@ def trigger_demo_seed(
     _: User = Depends(require_roles(UserRole.ADMIN)),
 ):
     return seed_demo_data(db, force=False)
+
+
+@router.post("/clear-demo")
+def trigger_clear_demo(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.ADMIN)),
+):
+    return clear_demo_records(db)
+
+
+@router.post("/import-dataset")
+async def import_real_dataset(
+    file: UploadFile = File(...),
+    target_type: str = Form(default="HAZARDS"),
+    data_source_label: str = Form(default="OpenStreetMap / OpenCity Civic Dataset"),
+    clear_demo: bool = Form(default=False),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.ADMIN, UserRole.NGO_COORDINATOR)),
+):
+    if target_type not in {"HAZARDS", "ACCIDENT_ZONES"}:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="target_type must be HAZARDS or ACCIDENT_ZONES.",
+        )
+
+    filename = file.filename or "dataset.csv"
+    if not filename.lower().endswith((".csv", ".geojson", ".json")):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Unsupported file format. Please upload a .csv, .geojson, or .json file.",
+        )
+
+    raw = await file.read()
+    if not raw:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Uploaded dataset file is empty.")
+    if len(raw) > 10 * 1024 * 1024:
+        raise HTTPException(
+            status_code=status.HTTP_413_REQUEST_ENTITY_TOO_LARGE,
+            detail="Dataset file exceeds 10 MB limit.",
+        )
+
+    try:
+        return import_dataset_to_db(
+            db=db,
+            raw_bytes=raw,
+            filename=filename,
+            target_type=target_type,
+            data_source_label=data_source_label,
+            clear_demo=clear_demo,
+        )
+    except ValueError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    except Exception as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail=f"Could not parse dataset: {exc}",
+        )

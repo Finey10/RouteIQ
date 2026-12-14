@@ -167,6 +167,15 @@ def _build_fallback_routes(
         [dst_lat, dst_lng],
     ]
 
+    # Route C: wider cleaner eastern/western bypass arc
+    route_c = [
+        [src_lat, src_lng],
+        [src_lat + dlat * 0.25 + dlng * 0.20, src_lng + dlng * 0.25 - dlat * 0.20],
+        [mid_lat + dlng * 0.22, mid_lng - dlat * 0.22],
+        [src_lat + dlat * 0.78 + dlng * 0.16, src_lng + dlng * 0.78 - dlat * 0.16],
+        [dst_lat, dst_lng],
+    ]
+
     return [
         {
             "geometry": route_a,
@@ -177,8 +186,15 @@ def _build_fallback_routes(
         },
         {
             "geometry": route_b,
-            "distance": max(350.0, direct_dist * 1.16),
-            "duration": max(75.0, (direct_dist * 1.16) / 7.5),
+            "distance": max(350.0, direct_dist * 1.14),
+            "duration": max(72.0, (direct_dist * 1.14) / 7.5),
+            "provider": "Aegis Offline Corridor Fallback",
+            "is_fallback": True,
+        },
+        {
+            "geometry": route_c,
+            "distance": max(390.0, direct_dist * 1.24),
+            "duration": max(84.0, (direct_dist * 1.24) / 7.5),
             "provider": "Aegis Offline Corridor Fallback",
             "is_fallback": True,
         },
@@ -203,7 +219,7 @@ async def compute_hazard_aware_routes(
     osrm_url = (
         f"{settings.osrm_base_url.rstrip('/')}/route/v1/driving/"
         f"{source_lng},{source_lat};{dest_lng},{dest_lat}"
-        "?alternatives=true&overview=full&geometries=geojson"
+        "?alternatives=3&overview=full&geometries=geojson"
     )
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
@@ -273,26 +289,87 @@ async def compute_hazard_aware_routes(
             )
         )
 
-    # Add illustrative comparison notes between routes
-    if len(evaluated) > 1:
-        min_hazards = min(rt.hazard_count for rt in evaluated)
-        for rt in evaluated:
-            if rt.hazard_count == min_hazards:
-                rt.comparison_note = f"Lower reported hazards ({rt.hazard_count} reported along corridor)"
-            else:
-                diff = rt.hazard_count - min_hazards
-                rt.comparison_note = f"{diff} more reported hazard(s) than cleanest alternative"
-    elif evaluated:
-        rt = evaluated[0]
-        rt.comparison_note = (
-            f"{rt.hazard_count} reported hazard(s) detected along this route"
-            if rt.hazard_count > 0
-            else "No reported hazards along route (coverage unverified)"
+    # Classify Fastest, Safest, and Most Optimal (balanced 45% time + 55% safety risk)
+    recommended_idx = 0
+    if evaluated:
+        min_dur = min(rt.duration_seconds for rt in evaluated)
+        fastest_rt = min(evaluated, key=lambda rt: (rt.duration_seconds, rt.distance_meters))
+        safest_rt = min(
+            evaluated,
+            key=lambda rt: (
+                rt.route_risk_score,
+                rt.hazard_count,
+                rt.accident_zones_near_route,
+                rt.duration_seconds,
+            ),
         )
+
+        for rt in evaluated:
+            time_penalty = max(0.0, (rt.duration_seconds - min_dur) / max(60.0, min_dur))
+            safety_penalty = min(
+                1.5, (rt.route_risk_score + rt.accident_zones_near_route * 12.0) / 100.0
+            )
+            rt.optimal_score = round(0.45 * time_penalty + 0.55 * safety_penalty, 4)
+
+        optimal_rt = min(
+            evaluated,
+            key=lambda rt: (rt.optimal_score, rt.hazard_count, rt.duration_seconds),
+        )
+
+        fastest_rt.is_fastest = True
+        safest_rt.is_safest = True
+        optimal_rt.is_optimal = True
+        recommended_idx = optimal_rt.route_index
+
+        for rt in evaluated:
+            tags = []
+            if rt.is_optimal:
+                tags.append("Most Optimal")
+            if rt.is_safest:
+                tags.append("Safest")
+            if rt.is_fastest:
+                tags.append("Fastest")
+
+            if rt.is_optimal:
+                rt.route_badge = "OPTIMAL"
+            elif rt.is_safest:
+                rt.route_badge = "SAFEST"
+            elif rt.is_fastest:
+                rt.route_badge = "FASTEST"
+            else:
+                rt.route_badge = "ALTERNATIVE"
+
+            rt.label = " / ".join(tags) + " Route" if tags else f"Alternative Route {rt.route_index}"
+
+            extra_min = round((rt.duration_seconds - fastest_rt.duration_seconds) / 60.0, 1)
+            fewer_hazards = fastest_rt.hazard_count - rt.hazard_count
+            if rt.is_optimal and rt.is_fastest and rt.is_safest:
+                rt.comparison_note = (
+                    f"Best overall: fastest time & lowest hazard exposure ({rt.hazard_count} reported)."
+                )
+            elif rt.is_safest and not rt.is_fastest:
+                rt.comparison_note = (
+                    f"+{max(0.0, extra_min):.1f} min vs fastest, avoids {max(0, fewer_hazards)} hazard(s) "
+                    f"(Risk {rt.route_risk_score:.0f}/100)."
+                )
+            elif rt.is_fastest and not rt.is_safest:
+                rt.comparison_note = (
+                    f"Shortest travel time ({rt.hazard_count} hazard(s), Risk {rt.route_risk_score:.0f}/100)."
+                )
+            elif rt.is_optimal:
+                rt.comparison_note = (
+                    f"Best time-safety balance (+{max(0.0, extra_min):.1f} min vs fastest, "
+                    f"{rt.hazard_count} hazard(s))."
+                )
+            else:
+                rt.comparison_note = (
+                    f"{rt.hazard_count} reported hazard(s) • Risk {rt.route_risk_score:.0f}/100."
+                )
 
     return RouteComparisonResponse(
         source_label=source_label,
         dest_label=dest_label,
         provider_note=provider_note,
+        recommended_route_index=recommended_idx,
         routes=evaluated,
     )

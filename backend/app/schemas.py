@@ -234,6 +234,11 @@ class RouteHazardSummary(BaseModel):
 class RouteAlternativeOut(BaseModel):
     route_index: int
     label: str
+    route_badge: str = "ALTERNATIVE"  # OPTIMAL | SAFEST | FASTEST | ALTERNATIVE
+    is_optimal: bool = False
+    is_safest: bool = False
+    is_fastest: bool = False
+    optimal_score: float = 0.0
     provider: str
     is_fallback: bool
     distance_meters: float
@@ -251,6 +256,7 @@ class RouteComparisonResponse(BaseModel):
     source_label: str
     dest_label: str
     provider_note: str
+    recommended_route_index: int = 0
     routes: List[RouteAlternativeOut]
 
 

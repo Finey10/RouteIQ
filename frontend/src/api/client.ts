@@ -296,6 +296,43 @@ export const api = {
       counts: { users: number; hazards: number; accident_zones: number };
     }>('/admin/system-status'),
 
+  clearDemoData: () =>
+    request<{
+      deleted_demo_hazards: number;
+      deleted_demo_segments: number;
+      deleted_demo_zones: number;
+    }>('/admin/clear-demo', { method: 'POST' }),
+
+  importDataset: (payload: {
+    file: File;
+    target_type: 'HAZARDS' | 'ACCIDENT_ZONES';
+    data_source_label: string;
+    clear_demo: boolean;
+  }) => {
+    const form = new FormData();
+    form.append('file', payload.file);
+    form.append('target_type', payload.target_type);
+    form.append('data_source_label', payload.data_source_label);
+    form.append('clear_demo', String(payload.clear_demo));
+    return request<{
+      target_type: string;
+      filename: string;
+      data_source_label: string;
+      parsed_records: number;
+      inserted: number;
+      skipped_duplicates: number;
+      skipped_invalid_rows: number;
+      cleared_demo?: {
+        deleted_demo_hazards: number;
+        deleted_demo_segments: number;
+        deleted_demo_zones: number;
+      } | null;
+    }>('/admin/import-dataset', {
+      method: 'POST',
+      body: form,
+    });
+  },
+
   // Hazard Intelligence Agent
   getAgentTools: () => request<AgentToolDefinition[]>('/agent/tools'),
 
