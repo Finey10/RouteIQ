@@ -7,12 +7,24 @@ from sqlalchemy.orm import Session
 
 from ..config import get_settings
 from ..database import get_db
-from ..models import AccidentZone, HazardReport, User, UserRole
-from ..schemas import AdminRoleUpdate, UserOut
+from ..models import (
+    AccidentZone,
+    AssignmentStatus,
+    HazardReport,
+    RepairEvidence,
+    RepairStatus,
+    User,
+    UserRole,
+    VerificationStatus,
+    VolunteerAssignment,
+)
+from ..schemas import AdminResolveRequest, AdminRoleUpdate, UserOut
 from ..security import require_roles
 from ..seed import seed_demo_data
 from ..services.ai_detector import detector_service
 from ..services.dataset_importer import clear_demo_records, import_dataset_to_db
+from ..services.hazard_agent import hazard_agent
+from ..services.risk_engine import score_hazard_model
 
 router = APIRouter(prefix="/admin", tags=["Administration"])
 settings = get_settings()
@@ -238,3 +250,52 @@ def export_collected_dataset(
         media_type="application/geo+json",
         headers={"Content-Disposition": 'attachment; filename="aegis_road_hazards.geojson"'},
     )
+
+
+@router.post("/hazards/{hazard_id}/resolve")
+def admin_confirm_road_fixed(
+    hazard_id: int,
+    payload: AdminResolveRequest,
+    current_user: User = Depends(require_roles(UserRole.ADMIN, UserRole.NGO_COORDINATOR)),
+    db: Session = Depends(get_db),
+):
+    """
+    Confirm a road defect has been repaired, mark it RESOLVED (risk_score = 0.0),
+    and remove its active warning from the Commuter Map and route alerts.
+    """
+    from datetime import datetime, timezone
+
+    hazard = db.query(HazardReport).filter(HazardReport.id == hazard_id).first()
+    if not hazard:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hazard report not found.")
+
+    evidence = RepairEvidence(
+        hazard_id=hazard.id,
+        submitted_by=current_user.id,
+        notes=payload.notes.strip(),
+    )
+    db.add(evidence)
+
+    hazard.verification_status = VerificationStatus.VERIFIED
+    hazard.repair_status = RepairStatus.RESOLVED
+    hazard.notes = f"{hazard.notes}\n[Admin Confirmed Fixed - {current_user.name}]: {payload.notes.strip()}".strip()
+    hazard.risk_score = score_hazard_model(hazard)["score"]
+
+    for assign in db.query(VolunteerAssignment).filter(VolunteerAssignment.hazard_id == hazard.id).all():
+        assign.status = AssignmentStatus.COMPLETED
+        assign.completed_at = datetime.now(timezone.utc)
+
+    hazard_agent.reconcile_direct_human_action(
+        db=db,
+        hazard=hazard,
+        actor=current_user,
+        action_description="Admin confirmed road repair and cleared active map warning (RESOLVED)",
+    )
+    db.commit()
+    db.refresh(hazard)
+    return {
+        "hazard_id": hazard.id,
+        "repair_status": hazard.repair_status.value,
+        "risk_score": hazard.risk_score,
+        "map_warning_removed": True,
+    }

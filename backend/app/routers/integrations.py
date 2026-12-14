@@ -8,12 +8,13 @@ from ..models import (
     AgentTriggerType,
     DataSourceType,
     HazardReport,
+    RepairEvidence,
     RepairStatus,
     User,
     UserRole,
     VerificationStatus,
 )
-from ..schemas import WebhookReportIn
+from ..schemas import PartnerRepairCallbackIn, WebhookReportIn
 from ..security import get_current_user_optional
 from ..services.anti_spoof import check_osrm_road_snap
 from ..services.hazard_agent import hazard_agent
@@ -116,4 +117,76 @@ async def ingest_external_webhook_report(
         "road_snap": snap,
         "agent_run_id": run.id,
         "agent_recommendation": run.final_action_recommended,
+    }
+
+
+@router.post("/webhook/partner-resolved")
+def ingest_partner_repair_callback(
+    payload: PartnerRepairCallbackIn,
+    db: Session = Depends(get_db),
+    x_webhook_secret: Optional[str] = Header(default=None),
+    current_user: Optional[User] = Depends(get_current_user_optional),
+):
+    """
+    Two-way callback webhook for external Partner NGOs / Civic Agencies to notify
+    Aegis when a road defect has been repaired, queueing it for Admin final confirmation.
+    """
+    configured_secret = settings.webhook_secret.strip()
+    valid_secret = bool(configured_secret and x_webhook_secret == configured_secret)
+    valid_staff = bool(
+        current_user and current_user.role in {UserRole.ADMIN, UserRole.NGO_COORDINATOR}
+    )
+
+    if configured_secret and not (valid_secret or valid_staff):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid X-Webhook-Secret or insufficient role permissions.",
+        )
+    if not configured_secret and not valid_staff:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Authenticate as Admin/NGO or configure WEBHOOK_SECRET to use partner callbacks.",
+        )
+
+    hazard = db.query(HazardReport).filter(HazardReport.id == payload.hazard_id).first()
+    if not hazard:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hazard report not found.")
+
+    ref_note = f" [{payload.external_ticket_ref}]" if payload.external_ticket_ref else ""
+    evidence = RepairEvidence(
+        hazard_id=hazard.id,
+        submitted_by=current_user.id if current_user else None,
+        image_url=payload.after_image_url,
+        notes=f"Partner ({payload.partner_name}){ref_note}: {payload.repair_notes.strip()}",
+    )
+    db.add(evidence)
+
+    hazard.verification_status = VerificationStatus.VERIFIED
+    hazard.repair_status = RepairStatus.REPAIR_EVIDENCE_SUBMITTED
+    hazard.notes = f"{hazard.notes}\n[Partner Fix Reported by {payload.partner_name}]: {payload.repair_notes.strip()}".strip()
+    hazard.risk_score = score_hazard_model(hazard)["score"]
+
+    db.flush()
+    run = hazard_agent.review_repair_evidence(db=db, hazard=hazard)
+    create_ngo_notification(
+        db,
+        event_type="PARTNER_REPAIR_CALLBACK",
+        title=f"Partner Reported Road Fixed (#{hazard.id})",
+        message=(
+            f"{payload.partner_name} reported repair complete on {hazard.location_name}. "
+            "Confirm in Admin / NGO Ops to remove the warning from the map."
+        ),
+        hazard_id=hazard.id,
+        actor_user_id=current_user.id if current_user else None,
+        actor_name=payload.partner_name,
+        actor_role="PARTNER_NGO",
+    )
+    db.commit()
+    db.refresh(hazard)
+
+    return {
+        "status": "awaiting_admin_confirmation",
+        "hazard_id": hazard.id,
+        "repair_status": hazard.repair_status.value,
+        "agent_run_id": run.id,
     }

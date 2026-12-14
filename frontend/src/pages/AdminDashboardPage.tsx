@@ -1,15 +1,30 @@
 import React, { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { Database, Download, FileUp, Globe, Plus, Radio, Server, ShieldCheck, Trash2 } from 'lucide-react';
+import {
+  CheckCircle2,
+  Database,
+  Download,
+  FileUp,
+  Globe,
+  Plus,
+  Radio,
+  Server,
+  ShieldCheck,
+  Trash2,
+} from 'lucide-react';
 import { api } from '../api/client';
 import { Layout } from '../components/Layout';
 import { useAuth } from '../context/AuthContext';
-import type { AccidentZone, SeverityLevel, User, UserRole } from '../types';
+import type { AccidentZone, HazardReport, SeverityLevel, User, UserRole } from '../types';
+import { CATEGORY_LABELS, formatStatusLabel } from '../utils/hazardStyles';
 
 export const AdminDashboardPage: React.FC = () => {
   const { user } = useAuth();
   const [users, setUsers] = useState<User[]>([]);
   const [zones, setZones] = useState<AccidentZone[]>([]);
+  const [hazards, setHazards] = useState<HazardReport[]>([]);
+  const [resolveNotice, setResolveNotice] = useState<string | null>(null);
+  const [resolvingId, setResolvingId] = useState<number | null>(null);
   const [sysStatus, setSysStatus] = useState<{
     environment: string;
     demo_mode: boolean;
@@ -40,14 +55,21 @@ export const AdminDashboardPage: React.FC = () => {
   const loadAdminData = useCallback(async () => {
     if (!authorized) return;
     try {
-      const [u, z, sys] = await Promise.all([
+      const [u, z, sys, haz] = await Promise.all([
         api.listUsers(),
         api.listAccidentZones(),
         api.getSystemStatus(),
+        api.listHazards({ include_resolved: false }),
       ]);
       setUsers(u);
       setZones(z);
       setSysStatus(sys);
+      const sorted = [...haz].sort((a, b) => {
+        const aReady = a.repair_status === 'REPAIR_EVIDENCE_SUBMITTED' ? 0 : 1;
+        const bReady = b.repair_status === 'REPAIR_EVIDENCE_SUBMITTED' ? 0 : 1;
+        return aReady - bReady || b.risk_score - a.risk_score;
+      });
+      setHazards(sorted);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load admin console');
     }
@@ -170,6 +192,45 @@ export const AdminDashboardPage: React.FC = () => {
       await loadAdminData();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not create zone');
+    }
+  };
+
+  const handleSimulatePartnerFix = async (hazardId: number) => {
+    setResolvingId(hazardId);
+    setError(null);
+    setResolveNotice(null);
+    try {
+      const res = await api.simulatePartnerResolvedCallback({
+        hazard_id: hazardId,
+        partner_name: 'Civic / Partner NGO Crew',
+        external_ticket_ref: `AEGIS-NGO-${String(hazardId).padStart(4, '0')}`,
+        repair_notes: 'Asphalt patched and levelled; submitted via two-way partner callback.',
+      });
+      setResolveNotice(
+        `Partner reported Hazard #${res.hazard_id} fixed (${res.repair_status}). Click "Confirm Fixed & Remove Warning" to clear it from the map.`
+      );
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Partner callback simulation failed');
+    } finally {
+      setResolvingId(null);
+    }
+  };
+
+  const handleConfirmRoadFixed = async (hazardId: number) => {
+    setResolvingId(hazardId);
+    setError(null);
+    setResolveNotice(null);
+    try {
+      const res = await api.adminResolveHazard(hazardId);
+      setResolveNotice(
+        `Confirmed Hazard #${res.hazard_id} fixed! Risk score set to ${res.risk_score.toFixed(1)} and warning removed from the active Commuter Map.`
+      );
+      await loadAdminData();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Could not confirm road repair');
+    } finally {
+      setResolvingId(null);
     }
   };
 
@@ -421,6 +482,89 @@ export const AdminDashboardPage: React.FC = () => {
             </div>
           </div>
         </form>
+
+        {/* Road Repair Confirmation & Map Warning Removal */}
+        <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] p-5 space-y-3">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h2 className="text-sm font-semibold text-slate-900 dark:text-white flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 text-emerald-600 dark:text-emerald-400" />
+                Road Repair Confirmation &amp; Map Warning Removal ({hazards.length} active)
+              </h2>
+              <p className="text-xs text-slate-600 dark:text-slate-400 mt-0.5">
+                Partner NGOs notify Aegis via{' '}
+                <code className="text-slate-800 dark:text-slate-200">
+                  POST /api/integrations/webhook/partner-resolved
+                </code>
+                . Confirming here sets risk to 0 and clears the warning from the Commuter Map.
+              </p>
+            </div>
+          </div>
+
+          {resolveNotice && (
+            <div className="p-3 rounded-xl bg-emerald-500/10 border border-emerald-500/30 text-xs text-emerald-800 dark:text-emerald-200">
+              {resolveNotice}
+            </div>
+          )}
+
+          {hazards.length === 0 ? (
+            <div className="text-xs text-slate-500 dark:text-slate-400 py-2">
+              All active road hazards have been marked RESOLVED and cleared from the map.
+            </div>
+          ) : (
+            <div className="divide-y divide-slate-200 dark:divide-slate-800 rounded-xl border border-slate-200 dark:border-slate-800 overflow-hidden">
+              {hazards.slice(0, 8).map((h) => (
+                <div
+                  key={h.id}
+                  className="p-3.5 bg-slate-50/70 dark:bg-[#0b1122]/70 flex flex-col sm:flex-row sm:items-center justify-between gap-3 text-xs"
+                >
+                  <div className="space-y-0.5 min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white flex flex-wrap items-center gap-2">
+                      <span>
+                        #{h.id} • {CATEGORY_LABELS[h.hazard_type]} — {h.location_name}
+                      </span>
+                      <span
+                        className={`text-[10px] px-2 py-0.5 rounded-full font-semibold ${
+                          h.repair_status === 'REPAIR_EVIDENCE_SUBMITTED'
+                            ? 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300'
+                            : 'bg-amber-500/15 text-amber-800 dark:text-amber-300'
+                        }`}
+                      >
+                        {formatStatusLabel(h.repair_status)}
+                      </span>
+                    </div>
+                    <div className="text-[11px] text-slate-600 dark:text-slate-400">
+                      Risk {h.risk_score.toFixed(0)}/100 • {h.area_name}
+                      {h.confidence_score !== null && h.confidence_score !== undefined
+                        ? ` • AI ${Math.round(h.confidence_score * 100)}%`
+                        : ''}
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2 shrink-0">
+                    {h.repair_status !== 'REPAIR_EVIDENCE_SUBMITTED' && (
+                      <button
+                        type="button"
+                        disabled={resolvingId === h.id}
+                        onClick={() => handleSimulatePartnerFix(h.id)}
+                        className="px-2.5 py-1.5 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/35 text-sky-800 dark:text-sky-200 text-[11px] font-semibold disabled:opacity-50"
+                      >
+                        Simulate Partner Fix Callback
+                      </button>
+                    )}
+                    <button
+                      type="button"
+                      disabled={resolvingId === h.id}
+                      onClick={() => handleConfirmRoadFixed(h.id)}
+                      className="px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-semibold disabled:opacity-50"
+                    >
+                      Confirm Fixed &amp; Remove Warning
+                    </button>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
 
         {/* User Role Management */}
         <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-[#121a2f] overflow-hidden">

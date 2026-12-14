@@ -561,3 +561,15 @@ class NGONotificationOut(BaseModel):
 class NGONotificationFeedOut(BaseModel):
     unread_count: int
     notifications: List[NGONotificationOut]
+
+
+class PartnerRepairCallbackIn(BaseModel):
+    hazard_id: int
+    partner_name: str = Field(..., min_length=2, max_length=160)
+    external_ticket_ref: str = Field(default="", max_length=80)
+    repair_notes: str = Field(default="Road patch/repair completed by partner crew.", max_length=1000)
+    after_image_url: Optional[str] = Field(default=None, max_length=500)
+
+
+class AdminResolveRequest(BaseModel):
+    notes: str = Field(default="Verified road repair completed — hazard warning removed from map.", max_length=1000)

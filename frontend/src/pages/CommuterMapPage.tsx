@@ -95,7 +95,7 @@ export const CommuterMapPage: React.FC = () => {
   const [routeLoading, setRouteLoading] = useState(false);
 
   const [categoryFilter, setCategoryFilter] = useState<string>('ALL');
-  const [showResolved, setShowResolved] = useState<boolean>(true);
+  const [showResolved, setShowResolved] = useState<boolean>(false);
   const [showZones, setShowZones] = useState<boolean>(true);
   const [showSegments, setShowSegments] = useState<boolean>(true);
   const [quorumOnlyVoice, setQuorumOnlyVoice] = useState<boolean>(false);

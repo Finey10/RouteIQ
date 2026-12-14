@@ -139,3 +139,41 @@ def test_volunteer_actions_trigger_ngo_notifications(client):
     )
     assert read_resp.status_code == 200
     assert read_resp.json()["is_read"] is True
+
+
+def test_partner_resolved_callback_and_admin_warning_removal(client):
+    admin_tok = _login(client, "admin@aegis.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
+
+    hazards = client.get("/api/hazards").json()
+    target = next(h for h in hazards if h["repair_status"] != "RESOLVED")
+
+    # 1. Partner NGO notifies Aegis via callback that road was fixed
+    cb_resp = client.post(
+        "/api/integrations/webhook/partner-resolved",
+        headers={"Authorization": f"Bearer {ngo_tok}"},
+        json={
+            "hazard_id": target["id"],
+            "partner_name": "SaveLIFE Corridor Partner",
+            "external_ticket_ref": f"AEGIS-NGO-{target['id']:04d}",
+            "repair_notes": "Cold asphalt patch applied and rolled.",
+        },
+    )
+    assert cb_resp.status_code == 200, cb_resp.text
+    assert cb_resp.json()["repair_status"] == "REPAIR_EVIDENCE_SUBMITTED"
+
+    # Notification exists for NGO/Admin
+    feed = client.get("/api/ngo/notifications", headers={"Authorization": f"Bearer {ngo_tok}"}).json()
+    assert any(n["event_type"] == "PARTNER_REPAIR_CALLBACK" for n in feed["notifications"])
+
+    # 2. Admin confirms fixed and clears map warning (risk_score -> 0.0, RESOLVED)
+    res_resp = client.post(
+        f"/api/admin/hazards/{target['id']}/resolve",
+        headers={"Authorization": f"Bearer {admin_tok}"},
+        json={"notes": "Confirmed fixed via Admin panel."},
+    )
+    assert res_resp.status_code == 200, res_resp.text
+    body = res_resp.json()
+    assert body["repair_status"] == "RESOLVED"
+    assert body["risk_score"] == 0.0
+    assert body["map_warning_removed"] is True

@@ -403,6 +403,38 @@ export const api = {
     URL.revokeObjectURL(url);
   },
 
+  simulatePartnerResolvedCallback: (payload: {
+    hazard_id: number;
+    partner_name: string;
+    external_ticket_ref?: string;
+    repair_notes?: string;
+    after_image_url?: string | null;
+  }) =>
+    request<{
+      status: string;
+      hazard_id: number;
+      repair_status: string;
+      agent_run_id: number;
+    }>('/integrations/webhook/partner-resolved', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  adminResolveHazard: (hazardId: number, notes?: string) =>
+    request<{
+      hazard_id: number;
+      repair_status: string;
+      risk_score: number;
+      map_warning_removed: boolean;
+    }>(`/admin/hazards/${hazardId}/resolve`, {
+      method: 'POST',
+      body: JSON.stringify({
+        notes:
+          notes ||
+          'Admin confirmed road repair completed — hazard warning cleared from active commuter map.',
+      }),
+    }),
+
   // Hazard Intelligence Agent
   getAgentTools: () => request<AgentToolDefinition[]>('/agent/tools'),
 
