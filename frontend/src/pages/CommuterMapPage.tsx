@@ -18,6 +18,8 @@ import {
   ShieldAlert,
   Sparkles,
   Square,
+  Video,
+  VideoOff,
   Volume2,
   VolumeX,
   X,
@@ -122,6 +124,10 @@ export const CommuterMapPage: React.FC = () => {
 
   // 1-Tap Mobile Hazard Snap ("One click can save your life")
   const snapInputRef = useRef<HTMLInputElement | null>(null);
+  const dashcamVideoRef = useRef<HTMLVideoElement | null>(null);
+  const dashcamStreamRef = useRef<MediaStream | null>(null);
+  const [dashcamActive, setDashcamActive] = useState<boolean>(false);
+  const [dashcamStarting, setDashcamStarting] = useState<boolean>(false);
   const [snapBusy, setSnapBusy] = useState<boolean>(false);
   const [snapCard, setSnapCard] = useState<{
     status: 'pinned' | 'low_confidence' | 'auth_prompt';
@@ -466,18 +472,126 @@ export const CommuterMapPage: React.FC = () => {
       );
     });
 
-  const handleOneTapSnapClick = () => {
+  const stopDashcam = useCallback(() => {
+    if (dashcamStreamRef.current) {
+      dashcamStreamRef.current.getTracks().forEach((track) => track.stop());
+      dashcamStreamRef.current = null;
+    }
+    if (dashcamVideoRef.current) {
+      dashcamVideoRef.current.srcObject = null;
+    }
+    setDashcamActive(false);
+  }, []);
+
+  useEffect(() => {
+    return () => {
+      if (dashcamStreamRef.current) {
+        dashcamStreamRef.current.getTracks().forEach((track) => track.stop());
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (dashcamActive && dashcamVideoRef.current && dashcamStreamRef.current) {
+      dashcamVideoRef.current.srcObject = dashcamStreamRef.current;
+      dashcamVideoRef.current.play().catch(() => {});
+    }
+  }, [dashcamActive]);
+
+  const captureDashcamFrame = async () => {
+    const video = dashcamVideoRef.current;
+    if (!video || video.videoWidth === 0 || video.videoHeight === 0) {
+      snapInputRef.current?.click();
+      return;
+    }
+    const maxDim = 1280;
+    const scale = Math.min(1, maxDim / Math.max(video.videoWidth, video.videoHeight));
+    const width = Math.max(1, Math.round(video.videoWidth * scale));
+    const height = Math.max(1, Math.round(video.videoHeight * scale));
+
+    const canvas = document.createElement('canvas');
+    canvas.width = width;
+    canvas.height = height;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) {
+      snapInputRef.current?.click();
+      return;
+    }
+    ctx.drawImage(video, 0, 0, width, height);
+    const blob = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob((b) => resolve(b), 'image/jpeg', 0.86)
+    );
+    if (!blob) {
+      snapInputRef.current?.click();
+      return;
+    }
+    const frameFile = new File([blob], `dashcam_${Date.now()}.jpg`, { type: 'image/jpeg' });
+    await handleOneTapSnapFile(frameFile);
+  };
+
+  const startDashcam = async (): Promise<boolean> => {
+    if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+      return false;
+    }
+    setDashcamStarting(true);
+    setError(null);
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: {
+          facingMode: { ideal: 'environment' },
+          width: { ideal: 1280 },
+          height: { ideal: 720 },
+        },
+        audio: false,
+      });
+      dashcamStreamRef.current = stream;
+      setDashcamActive(true);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setDashcamStarting(false);
+    }
+  };
+
+  const handleToggleDashcam = async () => {
+    if (dashcamActive) {
+      stopDashcam();
+      return;
+    }
+    const ok = await startDashcam();
+    if (!ok) {
+      setError('In-app live Dashcam needs camera permission on HTTPS/localhost — opened standard camera picker.');
+      snapInputRef.current?.click();
+    }
+  };
+
+  const handleOneTapSnapClick = async () => {
     setError(null);
     if (!user) {
       setSnapCard({
         status: 'auth_prompt',
-        title: '1-Tap Sign In & Camera Snap',
+        title: '1-Tap Sign In & Dashcam Snap',
         message:
           'Sign in with 1 tap as Commuter so your YOLO-verified road photo is pinned on the live map and saved for Admin & NGO review.',
       });
       return;
     }
-    snapInputRef.current?.click();
+    if (dashcamActive) {
+      await captureDashcamFrame();
+      return;
+    }
+    const ok = await startDashcam();
+    if (ok) {
+      setSnapCard({
+        status: 'pinned',
+        title: 'In-App Dashcam Live on Map',
+        message:
+          'Mount phone facing the road. Tap "1-Tap Snap" (or tap the video preview) anytime to grab a frame in 50ms without leaving the map!',
+      });
+    } else {
+      snapInputRef.current?.click();
+    }
   };
 
   const handleQuickDemoSignInAndSnap = async () => {
@@ -485,7 +599,10 @@ export const CommuterMapPage: React.FC = () => {
     try {
       await login('commuter@aegis.demo', 'Aegis@123');
       setSnapCard(null);
-      window.setTimeout(() => snapInputRef.current?.click(), 80);
+      const ok = await startDashcam();
+      if (!ok) {
+        window.setTimeout(() => snapInputRef.current?.click(), 80);
+      }
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Quick sign-in failed');
     }
@@ -607,29 +724,53 @@ export const CommuterMapPage: React.FC = () => {
       </div>
 
       {/* 1-Tap Hazard Snap Card ("One click can save your life") */}
-      <div className="rounded-xl border border-rose-500/30 bg-gradient-to-br from-rose-500/10 to-pink-500/5 p-3 space-y-2">
-        <div className="flex items-center justify-between gap-2">
+      <div className="rounded-xl border border-rose-500/30 bg-gradient-to-br from-rose-500/10 to-pink-500/5 p-3 space-y-2.5">
+        <div className="flex items-start justify-between gap-2">
           <div>
             <div className="text-xs font-bold text-slate-900 dark:text-white flex items-center gap-1.5">
               <Sparkles className="w-3.5 h-3.5 text-rose-600 dark:text-rose-400" />
-              1-Tap Hazard Snap
+              In-App Dashcam · 1-Tap Snap
             </div>
             <div className="text-[11px] text-slate-600 dark:text-slate-300">
-              One click can save your life · Camera → GPS → YOLO → Map Pin
+              One click can save your life · Never leaves the map screen
             </div>
           </div>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
           <button
             type="button"
-            disabled={snapBusy}
+            disabled={dashcamStarting}
+            onClick={handleToggleDashcam}
+            className={`flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-2.5 py-1.5 rounded-xl border text-xs font-semibold transition-colors ${
+              dashcamActive
+                ? 'bg-emerald-500/20 border-emerald-500/50 text-emerald-800 dark:text-emerald-200'
+                : 'bg-white dark:bg-[#121a2f] border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-200 hover:border-pink-500/50'
+            }`}
+          >
+            {dashcamActive ? <VideoOff className="w-3.5 h-3.5" /> : <Video className="w-3.5 h-3.5" />}
+            {dashcamStarting ? 'Starting...' : dashcamActive ? 'Stop Dashcam' : 'Live Dashcam'}
+          </button>
+          <button
+            type="button"
+            disabled={snapBusy || dashcamStarting}
             onClick={handleOneTapSnapClick}
-            className="shrink-0 min-h-[40px] inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
+            className="flex-1 min-h-[38px] inline-flex items-center justify-center gap-1.5 px-3 py-1.5 rounded-xl bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-xs font-semibold shadow-sm disabled:opacity-50"
           >
             {snapBusy ? <Loader2 className="w-3.5 h-3.5 animate-spin" /> : <Camera className="w-3.5 h-3.5" />}
-            {snapBusy ? 'Scanning...' : 'Snap Road'}
+            {snapBusy ? 'Scanning...' : dashcamActive ? 'Grab Frame' : '1-Tap Snap'}
           </button>
         </div>
-        <div className="text-[10px] text-amber-800 dark:text-amber-300">
-          Safety: Passenger / Parked Stop / Dashcam capture only — never snap while steering.
+        <div className="flex items-center justify-between gap-2 text-[10px]">
+          <span className="text-amber-800 dark:text-amber-300">
+            Mounted Dashcam / Passenger / Parked use only.
+          </span>
+          <button
+            type="button"
+            onClick={() => snapInputRef.current?.click()}
+            className="shrink-0 text-pink-600 dark:text-pink-400 hover:underline font-medium"
+          >
+            Upload File
+          </button>
         </div>
       </div>
 
@@ -1230,21 +1371,65 @@ export const CommuterMapPage: React.FC = () => {
             }}
           />
 
+          {/* In-App Live Dashcam Mini-Preview (Never leaves the map!) */}
+          {dashcamActive && !mapPickTarget && (
+            <div className="absolute bottom-20 left-3 lg:bottom-5 lg:left-4 z-40 w-36 sm:w-44 rounded-xl overflow-hidden border-2 border-pink-500/80 bg-black shadow-2xl">
+              <div className="relative">
+                <video
+                  ref={dashcamVideoRef}
+                  autoPlay
+                  playsInline
+                  muted
+                  onClick={() => !snapBusy && handleOneTapSnapClick()}
+                  className="w-full h-24 sm:h-28 object-cover cursor-pointer"
+                />
+                <div className="absolute top-1.5 left-1.5 flex items-center gap-1 px-1.5 py-0.5 rounded bg-black/70 text-[9px] font-bold text-white">
+                  <span className="w-1.5 h-1.5 rounded-full bg-rose-500 animate-pulse" />
+                  DASHCAM
+                </div>
+                <button
+                  type="button"
+                  onClick={stopDashcam}
+                  title="Close in-app dashcam"
+                  className="absolute top-1 right-1 p-0.5 rounded-full bg-black/70 text-white hover:bg-rose-600"
+                >
+                  <X className="w-3 h-3" />
+                </button>
+              </div>
+              <button
+                type="button"
+                disabled={snapBusy}
+                onClick={handleOneTapSnapClick}
+                className="w-full py-1.5 bg-gradient-to-r from-pink-500 to-rose-600 text-white text-[10px] font-bold tracking-wide disabled:opacity-60"
+              >
+                {snapBusy ? 'SCANNING...' : 'TAP TO SNAP FRAME'}
+              </button>
+            </div>
+          )}
+
           {/* Floating Mobile 1-Tap Camera Snap Button */}
           {!mobileSheetOpen && !mapPickTarget && (
             <button
               type="button"
-              disabled={snapBusy}
+              disabled={snapBusy || dashcamStarting}
               onClick={handleOneTapSnapClick}
-              title="One click can save your life — capture road hazard with GPS + YOLO check"
+              title="One click can save your life — capture frame directly on the map"
               className="lg:hidden absolute right-3 bottom-20 z-40 min-h-[48px] px-4 py-2.5 rounded-full bg-gradient-to-r from-pink-500 to-rose-600 hover:from-pink-600 hover:to-rose-700 text-white text-xs font-bold shadow-xl shadow-rose-900/40 border border-white/25 flex items-center gap-2 disabled:opacity-60"
             >
-              {snapBusy ? (
+              {snapBusy || dashcamStarting ? (
                 <Loader2 className="w-4 h-4 animate-spin" />
               ) : (
                 <Camera className="w-4 h-4" />
               )}
-              <span>{snapBusy ? 'YOLO Scanning...' : '1-Tap Snap'}</span>
+              <span>
+                {snapBusy
+                  ? 'YOLO Scanning...'
+                  : dashcamStarting
+                  ? 'Opening...'
+                  : dashcamActive
+                  ? '1-Tap Snap'
+                  : 'Start Dashcam'}
+              </span>
             </button>
           )}
 
