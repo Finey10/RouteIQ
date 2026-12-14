@@ -9,7 +9,9 @@ ALLOWED_TRANSITIONS: Dict[RepairStatus, Set[RepairStatus]] = {
     RepairStatus.NEW_REPORT: {
         RepairStatus.AI_ANALYSED,
         RepairStatus.PENDING_VERIFICATION,
+        RepairStatus.VERIFIED,
         RepairStatus.REJECTED,
+        RepairStatus.DUPLICATE,
     },
     RepairStatus.AI_ANALYSED: {
         RepairStatus.PENDING_VERIFICATION,

@@ -177,3 +177,38 @@ def test_partner_resolved_callback_and_admin_warning_removal(client):
     assert body["repair_status"] == "RESOLVED"
     assert body["risk_score"] == 0.0
     assert body["map_warning_removed"] is True
+
+
+def test_admin_verify_new_report_sends_notification_to_ngo(client):
+    commuter_tok = _login(client, "commuter@aegis.demo")
+    admin_tok = _login(client, "admin@aegis.demo")
+    ngo_tok = _login(client, "ngo@aegis.demo")
+
+    created = client.post(
+        "/api/hazards",
+        headers={"Authorization": f"Bearer {commuter_tok}"},
+        json={
+            "hazard_type": "POTHOLE",
+            "latitude": 12.9522,
+            "longitude": 77.6311,
+            "location_name": "Domlur 1-Tap Snap",
+            "area_name": "Domlur",
+            "description": "1-Tap pothole capture awaiting Admin gatekeeper.",
+            "severity": "HIGH",
+        },
+    )
+    assert created.status_code == 201, created.text
+    hid = created.json()["id"]
+    assert created.json()["repair_status"] in {"NEW_REPORT", "AI_ANALYSED", "PENDING_VERIFICATION"}
+
+    # Admin confirms and sends straight to NGO Ops
+    approved = client.post(
+        f"/api/hazards/{hid}/verify",
+        headers={"Authorization": f"Bearer {admin_tok}"},
+        json={"action": "APPROVE", "notes": "Verified by Admin — send to NGO."},
+    )
+    assert approved.status_code == 200, approved.text
+    assert approved.json()["repair_status"] == "VERIFIED"
+
+    feed = client.get("/api/ngo/notifications", headers={"Authorization": f"Bearer {ngo_tok}"}).json()
+    assert any(n["event_type"] == "ADMIN_APPROVED_TO_NGO" and n["hazard_id"] == hid for n in feed["notifications"])

@@ -334,6 +334,20 @@ def verify_hazard(
         actor=current_user,
         action_description=f"Verification action {payload.action} -> {target.value}",
     )
+    if payload.action == "APPROVE":
+        create_ngo_notification(
+            db,
+            event_type="ADMIN_APPROVED_TO_NGO",
+            title=f"Sent to NGO Queue (#{hazard.id})",
+            message=(
+                f"{current_user.name} verified {hazard.hazard_type.value.replace('_', ' ')} at "
+                f"{hazard.location_name} ({hazard.area_name}) for NGO / Partner escalation."
+            ),
+            hazard_id=hazard.id,
+            actor_user_id=current_user.id,
+            actor_name=current_user.name,
+            actor_role=current_user.role.value,
+        )
     db.commit()
     db.refresh(hazard)
     return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
