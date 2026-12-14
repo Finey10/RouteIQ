@@ -541,3 +541,23 @@ class PartnerDispatchOut(BaseModel):
     http_status: Optional[int] = None
     notes: str
     created_at: datetime
+
+
+class NGONotificationOut(BaseModel):
+    id: int
+    hazard_id: Optional[int] = None
+    actor_user_id: Optional[int] = None
+    actor_name: str
+    actor_role: str
+    event_type: str
+    title: str
+    message: str
+    is_read: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class NGONotificationFeedOut(BaseModel):
+    unread_count: int
+    notifications: List[NGONotificationOut]

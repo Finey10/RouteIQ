@@ -83,3 +83,59 @@ def test_open311_and_partner_geojson_feeds(client):
     assert fc["type"] == "FeatureCollection"
     assert len(fc["features"]) >= 1
     assert fc["features"][0]["geometry"]["type"] == "Point"
+
+
+def test_volunteer_actions_trigger_ngo_notifications(client):
+    ngo_tok = _login(client, "ngo@aegis.demo")
+    vol_tok = _login(client, "volunteer@aegis.demo")
+    vol_me = client.get("/api/auth/me", headers={"Authorization": f"Bearer {vol_tok}"}).json()
+
+    # Clear initial seeded unread notifications
+    client.post("/api/ngo/notifications/read-all", headers={"Authorization": f"Bearer {ngo_tok}"})
+
+    # Find or assign a verified hazard to volunteer
+    hazards = client.get("/api/hazards").json()
+    target_hazard = next(
+        (h for h in hazards if h["repair_status"] in {"PENDING_VERIFICATION", "VERIFIED"}),
+        hazards[0],
+    )
+    assign_resp = client.post(
+        f"/api/hazards/{target_hazard['id']}/assign",
+        headers={"Authorization": f"Bearer {ngo_tok}"},
+        json={"volunteer_id": vol_me["id"], "inspection_notes": "Inspect site."},
+    )
+    assert assign_resp.status_code == 200, assign_resp.text
+
+    # Volunteer clicks "Mark Repair In Progress"
+    start_resp = client.post(
+        f"/api/hazards/{target_hazard['id']}/transition",
+        headers={"Authorization": f"Bearer {vol_tok}"},
+        json={"target_status": "REPAIR_IN_PROGRESS", "notes": "Crew arrived on site."},
+    )
+    assert start_resp.status_code == 200, start_resp.text
+
+    # Volunteer clicks "Submit Repair Evidence"
+    ev_resp = client.post(
+        f"/api/hazards/{target_hazard['id']}/evidence",
+        headers={"Authorization": f"Bearer {vol_tok}"},
+        json={"notes": "Patched crater with cold mix.", "mark_resolved": False},
+    )
+    assert ev_resp.status_code == 200, ev_resp.text
+
+    # NGO checks notifications feed and sees 2 new unread alerts
+    feed_resp = client.get("/api/ngo/notifications", headers={"Authorization": f"Bearer {ngo_tok}"})
+    assert feed_resp.status_code == 200, feed_resp.text
+    feed = feed_resp.json()
+    assert feed["unread_count"] >= 2
+    event_types = {n["event_type"] for n in feed["notifications"]}
+    assert "VOLUNTEER_STATUS_UPDATE" in event_types
+    assert "REPAIR_EVIDENCE_SUBMITTED" in event_types
+
+    # Mark first unread notification read
+    first_id = feed["notifications"][0]["id"]
+    read_resp = client.post(
+        f"/api/ngo/notifications/{first_id}/read",
+        headers={"Authorization": f"Bearer {ngo_tok}"},
+    )
+    assert read_resp.status_code == 200
+    assert read_resp.json()["is_read"] is True

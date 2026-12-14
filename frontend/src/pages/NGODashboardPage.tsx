@@ -14,9 +14,11 @@ import {
 } from 'recharts';
 import {
   Activity,
+  Bell,
   Bot,
   Building2,
   Check,
+  CheckCheck,
   Copy,
   ExternalLink,
   Globe2,
@@ -39,6 +41,7 @@ import type {
   AgentOverview,
   HazardReport,
   NGOAnalytics,
+  NGONotification,
   PartnerDispatch,
   PartnerOrganization,
   PartnerOrgType,
@@ -80,19 +83,22 @@ export const NGODashboardPage: React.FC = () => {
   const [dispatchNote, setDispatchNote] = useState('');
   const [dispatching, setDispatching] = useState(false);
   const [partnerNotice, setPartnerNotice] = useState<string | null>(null);
+  const [notifications, setNotifications] = useState<NGONotification[]>([]);
+  const [unreadCount, setUnreadCount] = useState(0);
 
   const authorized = user && ['NGO_COORDINATOR', 'ADMIN'].includes(user.role);
 
   const loadAll = useCallback(async () => {
     if (!authorized) return;
     try {
-      const [an, haz, vols, agentOv, partnerList, dispatchList] = await Promise.all([
+      const [an, haz, vols, agentOv, partnerList, dispatchList, notifFeed] = await Promise.all([
         api.getNGOAnalytics(),
         api.listHazards({ include_resolved: true }),
         api.listVolunteers(),
         api.getAgentOverview(),
         api.listPartners(),
         api.listPartnerDispatches(20),
+        api.getNGONotifications(false, 12),
       ]);
       setAnalytics(an);
       setHazards(haz);
@@ -100,6 +106,8 @@ export const NGODashboardPage: React.FC = () => {
       setAgentOverview(agentOv);
       setPartners(partnerList);
       setDispatches(dispatchList);
+      setNotifications(notifFeed.notifications);
+      setUnreadCount(notifFeed.unread_count);
       setDispatchPartnerId((prev) => prev || partnerList[0]?.id || 0);
       setDispatchHazardId((prev) => prev || haz[0]?.id || 0);
     } catch (err) {
@@ -109,7 +117,28 @@ export const NGODashboardPage: React.FC = () => {
 
   useEffect(() => {
     loadAll();
-  }, [loadAll]);
+    if (!authorized) return;
+    const timer = window.setInterval(loadAll, 10000);
+    return () => window.clearInterval(timer);
+  }, [loadAll, authorized]);
+
+  const handleMarkNotifRead = async (notifId: number) => {
+    try {
+      await api.markNGONotificationRead(notifId);
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to mark notification read');
+    }
+  };
+
+  const handleMarkAllNotifsRead = async () => {
+    try {
+      await api.markAllNGONotificationsRead();
+      await loadAll();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to clear notifications');
+    }
+  };
 
   const handleVerify = async (id: number, action: 'APPROVE' | 'REJECT' | 'DUPLICATE') => {
     setBusyId(id);
@@ -341,6 +370,77 @@ export const NGODashboardPage: React.FC = () => {
         {monitorMsg && (
           <div className="p-3 rounded-xl bg-pink-500/15 border border-pink-500/30 text-xs text-pink-800 dark:text-pink-200">
             {monitorMsg}
+          </div>
+        )}
+
+        {/* Live Volunteer & Field Alerts Inbox */}
+        {notifications.length > 0 && (
+          <div className="rounded-2xl border border-pink-500/30 bg-white dark:bg-[#121a2f] p-4 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex items-center gap-2">
+                <Bell className="w-4 h-4 text-pink-600 dark:text-pink-400" />
+                <span className="text-sm font-bold text-slate-900 dark:text-white">
+                  Volunteer &amp; Field Notifications
+                </span>
+                {unreadCount > 0 && (
+                  <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">
+                    {unreadCount} new
+                  </span>
+                )}
+              </div>
+              {unreadCount > 0 && (
+                <button
+                  type="button"
+                  onClick={handleMarkAllNotifsRead}
+                  className="inline-flex items-center gap-1 text-xs font-semibold text-pink-600 dark:text-pink-400 hover:underline"
+                >
+                  <CheckCheck className="w-3.5 h-3.5" />
+                  Mark all read
+                </button>
+              )}
+            </div>
+            <div className="grid md:grid-cols-2 gap-2.5">
+              {notifications.slice(0, 4).map((n) => (
+                <div
+                  key={n.id}
+                  className={`p-3 rounded-xl border text-xs flex items-start justify-between gap-3 ${
+                    n.is_read
+                      ? 'bg-slate-50 dark:bg-[#0b1122] border-slate-200 dark:border-slate-800 opacity-75'
+                      : 'bg-pink-50/80 dark:bg-pink-500/10 border-pink-300 dark:border-pink-500/35'
+                  }`}
+                >
+                  <div className="space-y-1 min-w-0">
+                    <div className="font-semibold text-slate-900 dark:text-white flex items-center gap-1.5">
+                      {!n.is_read && <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />}
+                      <span className="truncate">{n.title}</span>
+                    </div>
+                    <p className="text-[11px] text-slate-700 dark:text-slate-300 leading-relaxed">
+                      {n.message}
+                    </p>
+                    <div className="flex items-center gap-3 text-[10px] text-slate-500">
+                      <span>{n.actor_name}</span>
+                      {n.hazard_id && (
+                        <Link
+                          to={`/hazards/${n.hazard_id}`}
+                          className="font-semibold text-pink-600 dark:text-pink-400 hover:underline"
+                        >
+                          Inspect #{n.hazard_id} →
+                        </Link>
+                      )}
+                    </div>
+                  </div>
+                  {!n.is_read && (
+                    <button
+                      type="button"
+                      onClick={() => handleMarkNotifRead(n.id)}
+                      className="shrink-0 px-2 py-1 rounded-lg bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-[10px] font-semibold text-slate-700 dark:text-slate-200 hover:bg-slate-100"
+                    >
+                      Mark read
+                    </button>
+                  )}
+                </div>
+              ))}
+            </div>
           </div>
         )}
 

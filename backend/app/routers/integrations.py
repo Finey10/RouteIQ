@@ -17,6 +17,7 @@ from ..schemas import WebhookReportIn
 from ..security import get_current_user_optional
 from ..services.anti_spoof import check_osrm_road_snap
 from ..services.hazard_agent import hazard_agent
+from ..services.notifications import create_ngo_notification
 from ..services.risk_engine import score_hazard_model
 
 router = APIRouter(prefix="/integrations", tags=["Bot, Dashcam & Anti-Spoof Integrations"])
@@ -90,6 +91,19 @@ async def ingest_external_webhook_report(
     hazard.risk_score = score_hazard_model(hazard)["score"]
     run = hazard_agent.triage_hazard(
         db=db, hazard=hazard, trigger_type=AgentTriggerType.NEW_REPORT_INTAKE
+    )
+    create_ngo_notification(
+        db,
+        event_type="NEW_HAZARD_REPORT",
+        title=f"Webhook Hazard Ingested (#{hazard.id})",
+        message=(
+            f"{payload.channel} ({payload.sender_handle}) submitted {hazard.hazard_type.value} "
+            f"at {hazard.location_name}."
+        ),
+        hazard_id=hazard.id,
+        actor_user_id=current_user.id if current_user else None,
+        actor_name=payload.sender_handle or payload.channel,
+        actor_role=payload.channel,
     )
     db.commit()
     db.refresh(hazard)

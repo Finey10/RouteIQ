@@ -17,6 +17,7 @@ from .models import (
     HazardCategory,
     HazardConfirmation,
     HazardReport,
+    NGONotification,
     PartnerOrganization,
     PartnerOrgType,
     RepairEvidence,
@@ -485,6 +486,36 @@ def ensure_partner_templates(db: Session) -> int:
     db.add_all(templates)
     db.commit()
     return len(templates)
+
+
+def ensure_demo_notifications(db: Session) -> int:
+    """Seed an initial NGO notification for pending volunteer repair evidence if inbox is empty."""
+    if db.query(NGONotification).count() > 0:
+        return 0
+    evidence_hazard = (
+        db.query(HazardReport)
+        .filter(HazardReport.repair_status == RepairStatus.REPAIR_EVIDENCE_SUBMITTED)
+        .first()
+    )
+    if not evidence_hazard:
+        return 0
+    vol = db.query(User).filter(User.role == UserRole.VOLUNTEER).first()
+    notif = NGONotification(
+        hazard_id=evidence_hazard.id,
+        actor_user_id=vol.id if vol else None,
+        actor_name=vol.name if vol else "Field Volunteer",
+        actor_role="VOLUNTEER",
+        event_type="REPAIR_EVIDENCE_SUBMITTED",
+        title=f"Repair Evidence Ready (#{evidence_hazard.id})",
+        message=(
+            f"{vol.name if vol else 'Field Volunteer'} submitted repair evidence for "
+            f"{evidence_hazard.location_name} ({evidence_hazard.area_name}). Review and approve to mark resolved."
+        ),
+        is_read=False,
+    )
+    db.add(notif)
+    db.commit()
+    return 1
 
 
 def initialize_agent_for_demo(db: Session, now: datetime | None = None) -> dict:

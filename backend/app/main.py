@@ -8,7 +8,12 @@ from fastapi.staticfiles import StaticFiles
 from .config import get_settings
 from .database import Base, SessionLocal, engine
 from .routers import accident_zones, admin, agent, ai, auth, hazards, integrations, ngo, osm, routes
-from .seed import ensure_partner_templates, initialize_agent_for_demo, seed_demo_data
+from .seed import (
+    ensure_demo_notifications,
+    ensure_partner_templates,
+    initialize_agent_for_demo,
+    seed_demo_data,
+)
 
 settings = get_settings()
 FRONTEND_DIST_DIR = Path(__file__).resolve().parents[2] / "frontend" / "dist"
@@ -22,6 +27,7 @@ async def lifespan(_: FastAPI):
         try:
             seed_demo_data(db, force=False)
             ensure_partner_templates(db)
+            ensure_demo_notifications(db)
             initialize_agent_for_demo(db)
         finally:
             db.close()

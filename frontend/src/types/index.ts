@@ -400,3 +400,21 @@ export interface PartnerDispatch {
   notes: string;
   created_at: string;
 }
+
+export interface NGONotification {
+  id: number;
+  hazard_id?: number | null;
+  actor_user_id?: number | null;
+  actor_name: string;
+  actor_role: string;
+  event_type: string;
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NGONotificationFeed {
+  unread_count: number;
+  notifications: NGONotification[];
+}

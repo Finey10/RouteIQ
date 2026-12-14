@@ -12,6 +12,7 @@ export const VolunteerDashboardPage: React.FC = () => {
   const [tasks, setTasks] = useState<VolunteerTaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [notice, setNotice] = useState<string | null>(null);
   const [notesByHazard, setNotesByHazard] = useState<Record<number, string>>({});
   const [imageByHazard, setImageByHazard] = useState<Record<number, string>>({});
   const [busyId, setBusyId] = useState<number | null>(null);
@@ -40,12 +41,14 @@ export const VolunteerDashboardPage: React.FC = () => {
   const handleStartRepair = async (hazardId: number) => {
     setBusyId(hazardId);
     setError(null);
+    setNotice(null);
     try {
       await api.transitionHazard(
         hazardId,
         'REPAIR_IN_PROGRESS',
         notesByHazard[hazardId] || 'Volunteer crew on site.'
       );
+      setNotice(`Hazard #${hazardId} marked In Progress — NGO Coordinator notified!`);
       await loadTasks();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Could not update status');
@@ -71,12 +74,16 @@ export const VolunteerDashboardPage: React.FC = () => {
     }
     setBusyId(hazardId);
     setError(null);
+    setNotice(null);
     try {
       await api.submitRepairEvidence(hazardId, {
         notes,
         image_url: imageByHazard[hazardId] || null,
         mark_resolved: false,
       });
+      setNotice(
+        `Repair evidence submitted for #${hazardId} — NGO Coordinator received an alert to approve & resolve!`
+      );
       await loadTasks();
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to submit repair evidence');
@@ -122,6 +129,12 @@ export const VolunteerDashboardPage: React.FC = () => {
         {error && (
           <div className="p-3 rounded-xl bg-red-500/15 border border-red-500/30 text-xs text-red-700 dark:text-red-300">
             {error}
+          </div>
+        )}
+
+        {notice && (
+          <div className="p-3 rounded-xl bg-emerald-500/15 border border-emerald-500/30 text-xs text-emerald-900 dark:text-emerald-200 font-medium">
+            {notice}
           </div>
         )}
 

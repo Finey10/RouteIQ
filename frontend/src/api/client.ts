@@ -10,6 +10,8 @@ import type {
   HazardCategory,
   HazardReport,
   NGOAnalytics,
+  NGONotification,
+  NGONotificationFeed,
   PartnerDispatch,
   PartnerOrganization,
   PartnerOrgType,
@@ -305,6 +307,14 @@ export const api = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+  getNGONotifications: (unreadOnly = false, limit = 25) =>
+    request<NGONotificationFeed>(
+      `/ngo/notifications?unread_only=${unreadOnly}&limit=${limit}`
+    ),
+  markNGONotificationRead: (notificationId: number) =>
+    request<NGONotification>(`/ngo/notifications/${notificationId}/read`, { method: 'POST' }),
+  markAllNGONotificationsRead: () =>
+    request<{ marked_read: number }>('/ngo/notifications/read-all', { method: 'POST' }),
 
   // OSM
   getOSMInfo: () =>

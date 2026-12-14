@@ -417,3 +417,21 @@ class PartnerDispatch(Base):
     partner = relationship("PartnerOrganization", back_populates="dispatches")
     hazard = relationship("HazardReport")
     dispatcher = relationship("User", foreign_keys=[dispatched_by])
+
+
+class NGONotification(Base):
+    __tablename__ = "ngo_notifications"
+
+    id = Column(Integer, primary_key=True, index=True)
+    hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="CASCADE"), nullable=True, index=True)
+    actor_user_id = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    actor_name = Column(String(120), default="System", nullable=False)
+    actor_role = Column(String(40), default="SYSTEM", nullable=False)
+    event_type = Column(String(60), nullable=False, index=True)
+    title = Column(String(200), nullable=False)
+    message = Column(Text, nullable=False)
+    is_read = Column(Boolean, default=False, nullable=False, index=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    hazard = relationship("HazardReport")
+    actor = relationship("User", foreign_keys=[actor_user_id])

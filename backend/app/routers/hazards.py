@@ -39,6 +39,7 @@ from ..schemas import (
 from ..security import get_current_user, require_roles
 from ..services.anti_spoof import check_osrm_road_snap
 from ..services.hazard_agent import hazard_agent
+from ..services.notifications import create_ngo_notification
 from ..services.risk_engine import score_hazard_model
 from ..services.workflow import (
     get_allowed_next_statuses,
@@ -251,6 +252,20 @@ async def create_hazard(
     # Run Aegis Hazard Intelligence Agent intake triage (prepares recommendation, awaits human approval)
     hazard_agent.triage_hazard(db=db, hazard=hazard, trigger_type=AgentTriggerType.NEW_REPORT_INTAKE)
 
+    create_ngo_notification(
+        db,
+        event_type="NEW_HAZARD_REPORT",
+        title=f"New {hazard.severity.value} Hazard (#{hazard.id})",
+        message=(
+            f"{hazard.hazard_type.value.replace('_', ' ')} reported at "
+            f"{hazard.location_name} ({hazard.area_name}) by {current_user.name}."
+        ),
+        hazard_id=hazard.id,
+        actor_user_id=current_user.id,
+        actor_name=current_user.name,
+        actor_role=current_user.role.value,
+    )
+
     db.commit()
     db.refresh(hazard)
     return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
@@ -378,6 +393,20 @@ def transition_hazard_status(
         actor=current_user,
         action_description=f"Transitioned repair status to {payload.target_status.value}",
     )
+    if current_user.role == UserRole.VOLUNTEER or payload.target_status == RepairStatus.REPAIR_IN_PROGRESS:
+        create_ngo_notification(
+            db,
+            event_type="VOLUNTEER_STATUS_UPDATE",
+            title=f"Field Update: {payload.target_status.value.replace('_', ' ')} (#{hazard.id})",
+            message=(
+                f"{current_user.name} updated #{hazard.id} ({hazard.location_name}) "
+                f"to {payload.target_status.value.replace('_', ' ')}."
+            ),
+            hazard_id=hazard.id,
+            actor_user_id=current_user.id,
+            actor_name=current_user.name,
+            actor_role=current_user.role.value,
+        )
     db.commit()
     db.refresh(hazard)
     return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))
@@ -499,6 +528,19 @@ def submit_repair_evidence(
     else:
         db.flush()
         hazard_agent.review_repair_evidence(db=db, hazard=hazard)
+        create_ngo_notification(
+            db,
+            event_type="REPAIR_EVIDENCE_SUBMITTED",
+            title=f"Repair Evidence Submitted (#{hazard.id})",
+            message=(
+                f"{current_user.name} submitted repair evidence on {hazard.location_name} "
+                f"({hazard.area_name}). Ready for NGO review & resolution."
+            ),
+            hazard_id=hazard.id,
+            actor_user_id=current_user.id,
+            actor_name=current_user.name,
+            actor_role=current_user.role.value,
+        )
     db.commit()
     db.refresh(hazard)
     return _serialize_hazard(hazard, agent_summary=build_hazard_agent_summary(db, hazard.id))

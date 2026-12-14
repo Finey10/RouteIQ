@@ -8,6 +8,7 @@ from ..config import get_settings
 from ..database import get_db
 from ..models import (
     HazardReport,
+    NGONotification,
     PartnerDispatch,
     PartnerOrganization,
     RepairStatus,
@@ -18,6 +19,8 @@ from ..models import (
 )
 from ..schemas import (
     NGOAnalyticsOut,
+    NGONotificationFeedOut,
+    NGONotificationOut,
     PartnerDispatchCreate,
     PartnerDispatchOut,
     PartnerOrganizationCreate,
@@ -27,7 +30,7 @@ from ..schemas import (
     VolunteerAssignmentOut,
 )
 from ..security import require_roles
-from ..seed import ensure_partner_templates
+from ..seed import ensure_demo_notifications, ensure_partner_templates
 
 router = APIRouter(prefix="/ngo", tags=["NGO & Volunteer Operations"])
 settings = get_settings()
@@ -147,6 +150,55 @@ def get_ngo_analytics(
         reports_by_area=[{"name": k, "count": v} for k, v in area_counts.most_common(8)],
         reports_by_status=[{"name": k, "count": v} for k, v in status_counts.items()],
     )
+
+
+@router.get("/notifications", response_model=NGONotificationFeedOut)
+def list_ngo_notifications(
+    unread_only: bool = Query(default=False),
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.NGO_COORDINATOR, UserRole.ADMIN)),
+):
+    if settings.demo_mode and db.query(NGONotification).count() == 0:
+        ensure_demo_notifications(db)
+    unread_count = db.query(NGONotification).filter(NGONotification.is_read.is_(False)).count()
+    query = db.query(NGONotification)
+    if unread_only:
+        query = query.filter(NGONotification.is_read.is_(False))
+    rows = query.order_by(NGONotification.created_at.desc(), NGONotification.id.desc()).limit(limit).all()
+    return NGONotificationFeedOut(
+        unread_count=unread_count,
+        notifications=[NGONotificationOut.model_validate(r) for r in rows],
+    )
+
+
+@router.post("/notifications/{notification_id}/read", response_model=NGONotificationOut)
+def mark_ngo_notification_read(
+    notification_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.NGO_COORDINATOR, UserRole.ADMIN)),
+):
+    notif = db.query(NGONotification).filter(NGONotification.id == notification_id).first()
+    if not notif:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Notification not found.")
+    notif.is_read = True
+    db.commit()
+    db.refresh(notif)
+    return NGONotificationOut.model_validate(notif)
+
+
+@router.post("/notifications/read-all")
+def mark_all_ngo_notifications_read(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_roles(UserRole.NGO_COORDINATOR, UserRole.ADMIN)),
+):
+    updated = (
+        db.query(NGONotification)
+        .filter(NGONotification.is_read.is_(False))
+        .update({"is_read": True}, synchronize_session=False)
+    )
+    db.commit()
+    return {"marked_read": updated}
 
 
 def _serialize_dispatch(d: PartnerDispatch) -> PartnerDispatchOut:
