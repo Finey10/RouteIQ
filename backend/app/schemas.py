@@ -5,6 +5,7 @@ from .models import (
     AssignmentStatus,
     DataSourceType,
     HazardCategory,
+    PartnerOrgType,
     RepairStatus,
     SeverityLevel,
     UserRole,
@@ -456,3 +457,87 @@ class AgentOverviewOut(BaseModel):
     recent_runs: List[AgentRunOut]
     recent_activities: List[AgentActivityLogOut]
     registered_tools: List[AgentToolDefinitionOut]
+
+
+class PartnerOrganizationCreate(BaseModel):
+    name: str = Field(..., min_length=2, max_length=160)
+    org_type: PartnerOrgType = PartnerOrgType.NGO
+    focus_area: str = Field(default="Road Safety & Pothole Remediation", max_length=220)
+    city: str = Field(default="Bengaluru", max_length=100)
+    integration_protocol: str = Field(
+        default="OPEN311_WEBHOOK",
+        pattern="^(OPEN311_WEBHOOK|WEBHOOK_JSON|CSR_SPONSOR_PORTAL)$",
+    )
+    webhook_url: Optional[str] = Field(default=None, max_length=500)
+    open311_service_code: str = Field(default="ROAD_HAZARD", max_length=60)
+    contact_email: Optional[str] = Field(default=None, max_length=255)
+    notes: str = Field(default="", max_length=1000)
+
+    @field_validator("webhook_url")
+    @classmethod
+    def validate_webhook_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
+            raise ValueError("Webhook URL must start with http:// or https://")
+        return cleaned
+
+
+class PartnerOrganizationUpdate(BaseModel):
+    webhook_url: Optional[str] = Field(default=None, max_length=500)
+    is_active: Optional[bool] = None
+    notes: Optional[str] = Field(default=None, max_length=1000)
+
+    @field_validator("webhook_url")
+    @classmethod
+    def validate_webhook_url(cls, v: Optional[str]) -> Optional[str]:
+        if v is None:
+            return None
+        cleaned = v.strip()
+        if not cleaned:
+            return None
+        if not (cleaned.startswith("https://") or cleaned.startswith("http://")):
+            raise ValueError("Webhook URL must start with http:// or https://")
+        return cleaned
+
+
+class PartnerOrganizationOut(BaseModel):
+    id: int
+    name: str
+    org_type: PartnerOrgType
+    focus_area: str
+    city: str
+    integration_protocol: str
+    webhook_url: Optional[str] = None
+    open311_service_code: str
+    contact_email: Optional[str] = None
+    notes: str
+    is_template: bool
+    is_active: bool
+    created_at: datetime
+
+    model_config = {"from_attributes": True}
+
+
+class PartnerDispatchCreate(BaseModel):
+    partner_id: int
+    hazard_id: int
+    notes: str = Field(default="", max_length=1000)
+
+
+class PartnerDispatchOut(BaseModel):
+    id: int
+    partner_id: int
+    partner_name: str
+    partner_type: PartnerOrgType
+    hazard_id: int
+    hazard_location: str
+    hazard_area: str
+    external_ticket_ref: str
+    delivery_status: str
+    http_status: Optional[int] = None
+    notes: str
+    created_at: datetime

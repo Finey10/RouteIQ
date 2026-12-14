@@ -367,3 +367,36 @@ export interface AgentOverview {
   recent_activities: AgentActivityLog[];
   registered_tools: AgentToolDefinition[];
 }
+
+export type PartnerOrgType = 'NGO' | 'CORPORATE_CSR' | 'CIVIC_AGENCY';
+
+export interface PartnerOrganization {
+  id: number;
+  name: string;
+  org_type: PartnerOrgType;
+  focus_area: string;
+  city: string;
+  integration_protocol: 'OPEN311_WEBHOOK' | 'WEBHOOK_JSON' | 'CSR_SPONSOR_PORTAL' | string;
+  webhook_url?: string | null;
+  open311_service_code: string;
+  contact_email?: string | null;
+  notes: string;
+  is_template: boolean;
+  is_active: boolean;
+  created_at: string;
+}
+
+export interface PartnerDispatch {
+  id: number;
+  partner_id: number;
+  partner_name: string;
+  partner_type: PartnerOrgType;
+  hazard_id: number;
+  hazard_location: string;
+  hazard_area: string;
+  external_ticket_ref: string;
+  delivery_status: string;
+  http_status?: number | null;
+  notes: string;
+  created_at: string;
+}

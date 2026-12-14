@@ -10,6 +10,9 @@ import type {
   HazardCategory,
   HazardReport,
   NGOAnalytics,
+  PartnerDispatch,
+  PartnerOrganization,
+  PartnerOrgType,
   RepairStatus,
   RoadSegment,
   RouteComparisonResponse,
@@ -267,6 +270,41 @@ export const api = {
   listVolunteers: () => request<User[]>('/ngo/volunteers'),
   getMyTasks: () => request<VolunteerTaskItem[]>('/ngo/my-tasks'),
   getNGOAnalytics: () => request<NGOAnalytics>('/ngo/analytics'),
+  listPartners: () => request<PartnerOrganization[]>('/ngo/partners'),
+  createPartner: (payload: {
+    name: string;
+    org_type: PartnerOrgType;
+    focus_area: string;
+    city: string;
+    integration_protocol: 'OPEN311_WEBHOOK' | 'WEBHOOK_JSON' | 'CSR_SPONSOR_PORTAL';
+    webhook_url?: string | null;
+    open311_service_code?: string;
+    contact_email?: string | null;
+    notes?: string;
+  }) =>
+    request<PartnerOrganization>('/ngo/partners', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+  updatePartner: (
+    partnerId: number,
+    payload: { webhook_url?: string | null; is_active?: boolean; notes?: string }
+  ) =>
+    request<PartnerOrganization>(`/ngo/partners/${partnerId}`, {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  deletePartner: (partnerId: number) =>
+    request<{ deleted: boolean; partner_id: number }>(`/ngo/partners/${partnerId}`, {
+      method: 'DELETE',
+    }),
+  listPartnerDispatches: (limit = 25) =>
+    request<PartnerDispatch[]>(`/ngo/partners/dispatches?limit=${limit}`),
+  dispatchToPartner: (payload: { partner_id: number; hazard_id: number; notes?: string }) =>
+    request<PartnerDispatch>('/ngo/partners/dispatch', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
 
   // OSM
   getOSMInfo: () =>

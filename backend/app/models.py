@@ -78,6 +78,12 @@ class AssignmentStatus(str, enum.Enum):
     COMPLETED = "COMPLETED"
 
 
+class PartnerOrgType(str, enum.Enum):
+    NGO = "NGO"
+    CORPORATE_CSR = "CORPORATE_CSR"
+    CIVIC_AGENCY = "CIVIC_AGENCY"
+
+
 class User(Base):
     __tablename__ = "users"
 
@@ -372,3 +378,42 @@ class AgentRecommendation(Base):
     recommended_volunteer = relationship("User", foreign_keys=[recommended_volunteer_id])
     recommended_ngo = relationship("User", foreign_keys=[recommended_ngo_id])
     decider = relationship("User", foreign_keys=[decided_by])
+
+
+class PartnerOrganization(Base):
+    __tablename__ = "partner_organizations"
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String(160), nullable=False)
+    org_type = Column(Enum(PartnerOrgType), default=PartnerOrgType.NGO, nullable=False, index=True)
+    focus_area = Column(String(220), default="Road Safety & Pothole Remediation", nullable=False)
+    city = Column(String(100), default="Bengaluru", nullable=False)
+    integration_protocol = Column(String(60), default="OPEN311_WEBHOOK", nullable=False)
+    webhook_url = Column(String(500), nullable=True)
+    open311_service_code = Column(String(60), default="ROAD_HAZARD", nullable=False)
+    contact_email = Column(String(255), nullable=True)
+    notes = Column(Text, default="", nullable=False)
+    is_template = Column(Boolean, default=False, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False)
+
+    dispatches = relationship("PartnerDispatch", back_populates="partner", cascade="all, delete-orphan")
+
+
+class PartnerDispatch(Base):
+    __tablename__ = "partner_dispatches"
+
+    id = Column(Integer, primary_key=True, index=True)
+    partner_id = Column(Integer, ForeignKey("partner_organizations.id", ondelete="CASCADE"), nullable=False, index=True)
+    hazard_id = Column(Integer, ForeignKey("hazard_reports.id", ondelete="CASCADE"), nullable=False, index=True)
+    dispatched_by = Column(Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    external_ticket_ref = Column(String(80), nullable=False, index=True)
+    delivery_status = Column(String(40), nullable=False, index=True)
+    http_status = Column(Integer, nullable=True)
+    notes = Column(Text, default="", nullable=False)
+    payload_snapshot = Column(JSON, nullable=True)
+    created_at = Column(DateTime(timezone=True), default=utcnow, nullable=False, index=True)
+
+    partner = relationship("PartnerOrganization", back_populates="dispatches")
+    hazard = relationship("HazardReport")
+    dispatcher = relationship("User", foreign_keys=[dispatched_by])

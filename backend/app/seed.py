@@ -17,6 +17,8 @@ from .models import (
     HazardCategory,
     HazardConfirmation,
     HazardReport,
+    PartnerOrganization,
+    PartnerOrgType,
     RepairEvidence,
     RepairStatus,
     RoadSegment,
@@ -412,6 +414,7 @@ def seed_demo_data(db: Session, force: bool = False) -> dict:
     db.add_all(zones)
 
     db.commit()
+    ensure_partner_templates(db)
     agent_stats = initialize_agent_for_demo(db, now=now)
     return {
         "seeded": True,
@@ -421,6 +424,67 @@ def seed_demo_data(db: Session, force: bool = False) -> dict:
         "accident_zones": len(zones),
         "agent": agent_stats,
     }
+
+
+def ensure_partner_templates(db: Session) -> int:
+    """
+    Seed configurable NGO & Corporate CSR bridge templates only when none exist.
+    Templates are explicitly marked `is_template=True` with no preset external URLs
+    so Aegis never claims an unauthorized live affiliation.
+    """
+    if db.query(PartnerOrganization).count() > 0:
+        return 0
+
+    templates = [
+        PartnerOrganization(
+            name="SaveLIFE-Compatible Blackspot Feed (Template)",
+            org_type=PartnerOrgType.NGO,
+            focus_area="Zero-Fatality Corridors & Accident-Zone Engineering Audits",
+            city="Bengaluru / National",
+            integration_protocol="OPEN311_WEBHOOK",
+            webhook_url=None,
+            open311_service_code="BLACKSPOT_HAZARD",
+            notes=(
+                "CONFIGURABLE CONNECTOR TEMPLATE: Connect an authorized road-safety NGO "
+                "Open311 or webhook intake URL to receive verified high-risk corridor packets."
+            ),
+            is_template=True,
+            is_active=True,
+        ),
+        PartnerOrganization(
+            name="Civic Ward Portal / IChangeMyCity Bridge (Template)",
+            org_type=PartnerOrgType.CIVIC_AGENCY,
+            focus_area="Ward-Level Pothole, Waterlogging & Street Repair Routing",
+            city="Bengaluru",
+            integration_protocol="OPEN311_WEBHOOK",
+            webhook_url=None,
+            open311_service_code="BBMP_WARD_REPAIR",
+            notes=(
+                "CONFIGURABLE CONNECTOR TEMPLATE: Pre-formatted Open311 GeoReport v2 & "
+                "webhook relay for civic grievance and municipal repair teams."
+            ),
+            is_template=True,
+            is_active=True,
+        ),
+        PartnerOrganization(
+            name="Corporate CSR Road-Safety Sponsor Pool (Template)",
+            org_type=PartnerOrgType.CORPORATE_CSR,
+            focus_area="B2B CSR-Funded Pothole Repair & ESG Impact Verification",
+            city="Bengaluru",
+            integration_protocol="CSR_SPONSOR_PORTAL",
+            webhook_url=None,
+            open311_service_code="CSR_REPAIR_SPONSOR",
+            notes=(
+                "CONFIGURABLE CONNECTOR TEMPLATE: Enables corporate CSR teams (fleet, "
+                "insurers, mobility sponsors) to fund verified NGO road repairs with before/after audit proof."
+            ),
+            is_template=True,
+            is_active=True,
+        ),
+    ]
+    db.add_all(templates)
+    db.commit()
+    return len(templates)
 
 
 def initialize_agent_for_demo(db: Session, now: datetime | None = None) -> dict:
