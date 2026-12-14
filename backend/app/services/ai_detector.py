@@ -123,8 +123,13 @@ class HazardDetectorService:
                 for box in res.boxes:
                     conf = float(box.conf[0].item())
                     cls_id = int(box.cls[0].item())
-                    raw_label = str(names.get(cls_id, "pothole")).lower()
+                    raw_label = str(names.get(cls_id, "pothole")).strip().lower()
+                    if raw_label.isdigit() or raw_label in {"potholes", "damage"}:
+                        raw_label = "pothole"
                     x1, y1, x2, y2 = [float(v) for v in box.xyxy[0].tolist()]
+                    # Suppress obvious upper-sky/treetop false positives and microscopic box noise
+                    if y2 < height * 0.25 or ((x2 - x1) * (y2 - y1)) < (width * height * 0.002):
+                        continue
                     norm = [
                         round(x1 / width, 4),
                         round(y1 / height, 4),
@@ -150,6 +155,17 @@ class HazardDetectorService:
                         else:
                             suggested_cat = HazardCategory.POTHOLE
 
+            if not detections:
+                return self._run_simulated_fallback(
+                    img,
+                    width,
+                    height,
+                    opencv_metrics,
+                    start_ts,
+                    yolo_no_hit=True,
+                )
+
+            detections.sort(key=lambda d: d["confidence"], reverse=True)
             elapsed_ms = round((time.perf_counter() - start_ts) * 1000, 1)
             severity = self._estimate_severity(detections, opencv_metrics)
             return {
@@ -179,6 +195,7 @@ class HazardDetectorService:
         height: int,
         opencv_metrics: Dict[str, Any],
         start_ts: float,
+        yolo_no_hit: bool = False,
     ) -> Dict[str, Any]:
         """
         Transparent OpenCV contour-based candidate detector + labelled simulated fallback.
@@ -241,14 +258,22 @@ class HazardDetectorService:
         severity = self._estimate_severity(detections, opencv_metrics)
         elapsed_ms = round((time.perf_counter() - start_ts) * 1000, 1)
 
-        return {
-            "model_status": "FALLBACK_SIMULATED",
-            "is_simulated": True,
-            "disclaimer": (
+        disclaimer = (
+            "Live YOLOv8 pothole weights ran and detected 0 pothole boxes (non-pothole categories "
+            "like waterlogging/surface cracks or synthetic samples fall outside pothole weights). "
+            "Showing OpenCV surface-contrast heuristics below — verify manually before submitting."
+            if yolo_no_hit
+            else (
                 "SIMULATED FALLBACK MODE: Custom pothole YOLO weights (YOLO_MODEL_PATH) are not configured. "
                 "Regions shown are OpenCV surface-contrast heuristics for demo/review only — please verify "
                 "category and severity manually before submitting."
-            ),
+            )
+        )
+
+        return {
+            "model_status": "FALLBACK_SIMULATED",
+            "is_simulated": True,
+            "disclaimer": disclaimer,
             "suggested_category": HazardCategory.POTHOLE,
             "suggested_severity": severity,
             "confidence_score": round(float(top_conf), 3),

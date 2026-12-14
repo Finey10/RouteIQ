@@ -171,12 +171,12 @@ export const AIDetectionPage: React.FC = () => {
                   />
                 </label>
               </div>
-              <div className="pt-2 border-t border-slate-800/80 w-full flex flex-wrap items-center justify-center gap-2">
-                <span className="text-[11px] text-slate-400">1-Click Offline Samples:</span>
+              <div className="pt-2 border-t border-slate-200 dark:border-slate-800/80 w-full flex flex-wrap items-center justify-center gap-2">
+                <span className="text-[11px] text-slate-600 dark:text-slate-400">1-Click Offline Samples:</span>
                 <button
                   type="button"
                   onClick={() => handleLoadSample('/samples/pothole_sample.png', 'pothole_sample.png')}
-                  className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-300 text-[11px] font-medium"
+                  className="px-2.5 py-1 rounded-lg bg-red-500/15 hover:bg-red-500/25 border border-red-500/30 text-red-700 dark:text-red-300 text-[11px] font-medium"
                 >
                   Pothole Sample
                 </button>
@@ -185,7 +185,7 @@ export const AIDetectionPage: React.FC = () => {
                   onClick={() =>
                     handleLoadSample('/samples/waterlogging_sample.png', 'waterlogging_sample.png')
                   }
-                  className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-300 text-[11px] font-medium"
+                  className="px-2.5 py-1 rounded-lg bg-sky-500/15 hover:bg-sky-500/25 border border-sky-500/30 text-sky-700 dark:text-sky-300 text-[11px] font-medium"
                 >
                   Waterlogging Sample
                 </button>
@@ -194,7 +194,7 @@ export const AIDetectionPage: React.FC = () => {
                   onClick={() =>
                     handleLoadSample('/samples/damaged_road_sample.png', 'damaged_road_sample.png')
                   }
-                  className="px-2.5 py-1 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-300 text-[11px] font-medium"
+                  className="px-2.5 py-1 rounded-lg bg-orange-500/15 hover:bg-orange-500/25 border border-orange-500/30 text-orange-700 dark:text-orange-300 text-[11px] font-medium"
                 >
                   Damaged Road Sample
                 </button>
@@ -247,7 +247,7 @@ export const AIDetectionPage: React.FC = () => {
                   className={`p-3 rounded-xl border ${
                     result.is_simulated
                       ? 'bg-amber-500/10 border-amber-500/30 text-amber-900 dark:text-amber-200'
-                      : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-200'
+                      : 'bg-emerald-500/10 border-emerald-500/30 text-emerald-900 dark:text-emerald-200'
                   }`}
                 >
                   <div className="font-semibold mb-1">{result.model_status}</div>
