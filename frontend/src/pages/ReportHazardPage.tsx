@@ -384,7 +384,7 @@ export const ReportHazardPage: React.FC = () => {
 
             <div>
               <label className="block text-xs font-medium text-slate-700 dark:text-slate-300 mb-1">
-                Optional Notes for Volunteers
+                Optional Location / Reference Notes
               </label>
               <input
                 type="text"

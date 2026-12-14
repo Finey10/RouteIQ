@@ -338,7 +338,8 @@ export const NGODashboardPage: React.FC = () => {
               NGO &amp; Maintenance Coordination Dashboard
             </h1>
             <p className="text-sm text-slate-600 dark:text-slate-400 mt-1">
-              Verify reports, dispatch volunteer crews, monitor hotspots, and close repair loops.
+              Verify incoming commuter reports, run AI triage, monitor hotspots, and escalate repair
+              work orders to partner NGOs, CSR sponsors, or civic agencies.
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2.5">
@@ -380,7 +381,7 @@ export const NGODashboardPage: React.FC = () => {
               <div className="flex items-center gap-2">
                 <Bell className="w-4 h-4 text-pink-600 dark:text-pink-400" />
                 <span className="text-sm font-bold text-slate-900 dark:text-white">
-                  Volunteer &amp; Field Notifications
+                  Field &amp; Hazard Notifications
                 </span>
                 {unreadCount > 0 && (
                   <span className="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-600 text-white">

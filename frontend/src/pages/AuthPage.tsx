@@ -15,34 +15,26 @@ const DEMO_ACCOUNTS: {
 }[] = [
   {
     role: 'COMMUTER',
-    label: 'Commuter Demo',
+    label: 'Commuter (Road Data Collector)',
     email: 'commuter@aegis.demo',
     password: 'Aegis@123',
-    desc: 'Navigate routes, hear voice alerts, confirm hazards & submit reports.',
+    desc: 'Navigate safest/fastest routes, hear voice alerts, scan potholes & submit road reports.',
     redirect: '/map',
   },
   {
-    role: 'VOLUNTEER',
-    label: 'Volunteer Demo',
-    email: 'volunteer@aegis.demo',
-    password: 'Aegis@123',
-    desc: 'View assigned repairs, update field status & submit repair evidence.',
-    redirect: '/volunteer',
-  },
-  {
     role: 'NGO_COORDINATOR',
-    label: 'NGO Coordinator Demo',
+    label: 'NGO / Civic Partner Ops',
     email: 'ngo@aegis.demo',
     password: 'Aegis@123',
-    desc: 'Verify incoming reports, assign volunteers & view city analytics.',
+    desc: 'Verify incoming reports, review AI triage & escalate tickets to Partner NGOs, Govt & CSR.',
     redirect: '/ngo',
   },
   {
     role: 'ADMIN',
-    label: 'Administrator Demo',
+    label: 'Platform Administrator',
     email: 'admin@aegis.demo',
     password: 'Aegis@123',
-    desc: 'Manage user roles, ingest OSM tags & configure accident zones.',
+    desc: 'Import real OSM / CSV / GeoJSON datasets, configure accident zones & oversee platform.',
     redirect: '/admin',
   },
 ];
@@ -187,9 +179,8 @@ export const AuthPage: React.FC = () => {
                     onChange={(e) => setRole(e.target.value as UserRole)}
                     className="w-full px-3 py-2 rounded-xl bg-slate-50 dark:bg-[#0b1122] border border-slate-300 dark:border-slate-700 text-sm text-slate-900 dark:text-white focus:outline-none focus:border-pink-500"
                   >
-                    <option value="COMMUTER">Commuter</option>
-                    <option value="VOLUNTEER">Volunteer</option>
-                    <option value="NGO_COORDINATOR">NGO Coordinator</option>
+                    <option value="COMMUTER">Commuter (Data Collector)</option>
+                    <option value="NGO_COORDINATOR">NGO / Civic Partner</option>
                   </select>
                 </div>
               </div>

@@ -18,7 +18,6 @@ import {
   ShieldCheck,
   Sun,
   Users,
-  Wrench,
   X,
 } from 'lucide-react';
 import { useAuth } from '../context/AuthContext';
@@ -94,12 +93,6 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
     { to: '/report', label: t.nav.reportHazard, icon: AlertTriangle, show: true },
     { to: '/ai-detect', label: t.nav.aiDetection, icon: Camera, show: true },
     {
-      to: '/volunteer',
-      label: t.nav.volunteer,
-      icon: Wrench,
-      show: !user || ['VOLUNTEER', 'NGO_COORDINATOR', 'ADMIN'].includes(user.role),
-    },
-    {
       to: '/ngo',
       label: t.nav.ngoOps,
       icon: Users,
@@ -109,7 +102,7 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
       to: '/agent',
       label: t.nav.agentAi,
       icon: Bot,
-      show: !user || ['VOLUNTEER', 'NGO_COORDINATOR', 'ADMIN'].includes(user.role),
+      show: !user || ['NGO_COORDINATOR', 'ADMIN'].includes(user.role),
     },
     {
       to: '/admin',
@@ -225,7 +218,7 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
                   type="button"
                   onClick={() => setNotifOpen((prev) => !prev)}
                   aria-label="NGO Notifications"
-                  title="Volunteer & Hazard Notifications"
+                  title="Civic & NGO Notifications"
                   className="relative inline-flex items-center justify-center p-1.5 rounded-full bg-white/85 hover:bg-white text-slate-800 border border-pink-300/60 shadow-sm transition-colors"
                 >
                   <Bell className="w-3.5 h-3.5 text-pink-600" />
@@ -256,7 +249,7 @@ export const Layout: React.FC<{ children: React.ReactNode; fullHeight?: boolean 
                     <div className="max-h-80 overflow-y-auto divide-y divide-slate-200 dark:divide-slate-800">
                       {notifications.length === 0 ? (
                         <div className="p-4 text-center text-xs text-slate-500 dark:text-slate-400">
-                          No volunteer or hazard alerts yet.
+                          No hazard or partner escalation alerts yet.
                         </div>
                       ) : (
                         notifications.map((n) => (
